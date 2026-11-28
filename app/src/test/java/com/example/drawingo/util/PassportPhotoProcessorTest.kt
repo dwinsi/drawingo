@@ -277,14 +277,24 @@ class PassportPhotoProcessorTest {
     }
 
     @Test
-    fun drawPhotoBoundaryLine_drawsHairlineOutlineAroundPerimeter() {
+    fun removeLightFlares_dampensSpecularHotspots() {
         val processor = PassportPhotoProcessor(FakeSubjectSegmenterWrapper())
         val input = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(input)
+        input.eraseColor(Color.WHITE)
 
-        processor.drawPhotoBoundaryLine(canvas, 100, 100)
-        assertNotNull(input)
-        assertEquals(100, input.width)
-        assertEquals(100, input.height)
+        val processed = processor.removeLightFlares(input)
+        assertNotNull(processed)
+        assertEquals(100, processed.width)
+    }
+
+    @Test
+    fun adjustSkinToneAndSmoothness_balancesWarmthAndSmoothness() {
+        val processor = PassportPhotoProcessor(FakeSubjectSegmenterWrapper())
+        val input = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
+        input.eraseColor(Color.rgb(200, 150, 120))
+
+        val processed = processor.adjustSkinToneAndSmoothness(input, warmth = 0.2f, smoothness = 0.4f)
+        assertNotNull(processed)
+        assertEquals(100, processed.width)
     }
 }

@@ -82,6 +82,10 @@ class PassportPhotoProcessor(
         brightnessOffset: Int = 0,
         contrastFactor: Float = 1.08f,
         sharpnessIntensity: Float = 0.35f,
+        removeFlares: Boolean = true,
+        skinSmoothness: Float = 0.30f,
+        skinWarmth: Float = 0.10f,
+        enhanceSmile: Boolean = true,
         userRotationDegrees: Int = 0,
         userScale: Float = 1.0f,
         userOffsetX: Float = 0f,
@@ -91,18 +95,14 @@ class PassportPhotoProcessor(
             return@withContext Result.failure(IllegalArgumentException("Invalid or recycled input photo."))
         }
 
-        // =========================================================================
-        // STEP 1: CAPTURE PHOTO (safe bitmap conversion)
-        // =========================================================================
+        // STEP 1: CAPTURE PHOTO
         val safeBitmap = if (inputBitmap.config == Bitmap.Config.HARDWARE) {
             inputBitmap.copy(Bitmap.Config.ARGB_8888, false)
         } else {
             inputBitmap
         }
 
-        // =========================================================================
-        // STEP 2: ROTATE THE IMAGE (head vertically aligned at top)
-        // =========================================================================
+        // STEP 2: ROTATE THE IMAGE
         val uprightBitmap = ensureUprightPortrait(safeBitmap)
         val rotatedBitmap = if (userRotationDegrees != 0) {
             rotateBitmap(uprightBitmap, userRotationDegrees.toFloat())
@@ -110,18 +110,14 @@ class PassportPhotoProcessor(
             uprightBitmap
         }
 
-        // =========================================================================
-        // STEP 3: APPLY CROP (Crop to passport framing aspect ratio & bounds)
-        // =========================================================================
+        // STEP 3: APPLY CROP
         val targetW = standard.targetWidthPx
         val targetH = standard.targetHeightPx
         val croppedBitmap = createCenterCroppedBitmap(rotatedBitmap, targetW, targetH, userScale, userOffsetX, userOffsetY)
 
-        // =========================================================================
-        // STEP 4: APPLY PASSPORT FILTERS
-        // =========================================================================
-        // Filter A: Studio Lighting & Exposure Adjustment
-        val litBitmap = if (enhanceLighting || brightnessOffset != 0 || contrastFactor != 1.0f) {
+        // STEP 4: APPLY PASSPORT FILTERS & MINI-STUDIO OPTIONS
+        // Filter A1: Studio Lighting & Exposure Adjustment
+        var processedBitmap = if (enhanceLighting || brightnessOffset != 0 || contrastFactor != 1.0f) {
             enhanceStudioLighting(
                 bitmap = croppedBitmap,
                 brightnessOffset = brightnessOffset,
@@ -132,24 +128,39 @@ class PassportPhotoProcessor(
             croppedBitmap
         }
 
+        // Filter A2: Light Flare & Glare Removal
+        if (removeFlares) {
+            processedBitmap = removeLightFlares(processedBitmap)
+        }
+
+        // Filter A3: Skin Tone & Texture Smoothness
+        if (skinSmoothness > 0f || skinWarmth != 0f) {
+            processedBitmap = adjustSkinToneAndSmoothness(processedBitmap, skinWarmth, skinSmoothness)
+        }
+
+        // Filter A4: Natural Smile Enhancer
+        if (enhanceSmile) {
+            processedBitmap = enhanceNaturalSmile(processedBitmap)
+        }
+
         val outputBitmap = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
         outputBitmap.eraseColor(Color.WHITE)
         val canvas = Canvas(outputBitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
         if (removeBackground) {
-            // Filter B: ML Kit Background Removal (White Background)
-            val aiResult = objectProcessor.processAndCrop(litBitmap)
+            // Filter B: ML Kit Background Removal
+            val aiResult = objectProcessor.processAndCrop(processedBitmap)
             if (aiResult.isSuccess) {
                 var subjectCutout = aiResult.getOrThrow()
                 if (!subjectCutout.isRecycled && subjectCutout.width > 0 && subjectCutout.height > 0) {
-                    // Filter C: Primary Subject Isolation (discard secondary background people)
+                    // Filter C: Primary Subject Isolation
                     subjectCutout = isolatePrimarySubject(subjectCutout)
 
-                    // Filter D: Crop excess lower torso/body parts below shoulder level
+                    // Filter D: Crop excess lower torso
                     subjectCutout = cropBelowShoulders(subjectCutout)
 
-                    // Filter E: Hair & Edge Refinement (de-spill background color)
+                    // Filter E: Hair & Edge Refinement
                     if (refineHairAndEdges) {
                         subjectCutout = refineHairAndEdges(subjectCutout)
                     }
@@ -177,10 +188,10 @@ class PassportPhotoProcessor(
         }
 
         // Fallback or background-removal-disabled path
-        val processedFullPhoto = if (applyProfessionalTouch && sharpnessIntensity > 0f) {
-            applyProfessionalPortraitSharpening(litBitmap, sharpnessIntensity)
-        } else {
-            litBitmap
+        var processedFullPhoto = processedBitmap
+
+        if (applyProfessionalTouch && sharpnessIntensity > 0f) {
+            processedFullPhoto = applyProfessionalPortraitSharpening(processedFullPhoto, sharpnessIntensity)
         }
 
         drawCenterCrop(canvas, processedFullPhoto, targetW, targetH, paint, userScale, userOffsetX, userOffsetY)
@@ -189,30 +200,157 @@ class PassportPhotoProcessor(
     }
 
     /**
-     * Draws a subtle neutral boundary outline around the actual subject photo entity,
-     * allowing users to differentiate between the photo area and surrounding space.
+     * Detects and dampens specular light flares, harsh glare reflection hotspots, and lens flares on skin or background.
      */
-    fun drawBoundaryAroundActualPhoto(bitmap: Bitmap): Bitmap {
+    fun removeLightFlares(bitmap: Bitmap): Bitmap {
         if (bitmap.isRecycled || bitmap.width < 4 || bitmap.height < 4) return bitmap
 
+        val width = bitmap.width
+        val height = bitmap.height
+        val srcPixels = IntArray(width * height)
+        val dstPixels = IntArray(width * height)
+
         val safeBitmap = if (bitmap.config == Bitmap.Config.HARDWARE) {
+            bitmap.copy(Bitmap.Config.ARGB_8888, false)
+        } else {
+            bitmap
+        }
+        safeBitmap.getPixels(srcPixels, 0, width, 0, 0, width, height)
+
+        for (i in srcPixels.indices) {
+            val color = srcPixels[i]
+            val alpha = Color.alpha(color)
+            val r = Color.red(color)
+            val g = Color.green(color)
+            val b = Color.blue(color)
+
+            if (r > 235 && g > 235 && b > 235 && alpha > 30) {
+                val newR = (r * 0.88f).toInt().coerceIn(0, 255)
+                val newG = (g * 0.88f).toInt().coerceIn(0, 255)
+                val newB = (b * 0.88f).toInt().coerceIn(0, 255)
+                dstPixels[i] = Color.argb(alpha, newR, newG, newB)
+            } else {
+                dstPixels[i] = color
+            }
+        }
+
+        val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        output.setPixels(dstPixels, 0, width, 0, 0, width, height)
+        return output
+    }
+
+    /**
+     * Smoothes skin texture, removing minor blemishes & harsh shadows, while balancing skin warmth & tone.
+     */
+    fun adjustSkinToneAndSmoothness(
+        bitmap: Bitmap,
+        warmth: Float = 0.10f,
+        smoothness: Float = 0.30f
+    ): Bitmap {
+        if (bitmap.isRecycled || bitmap.width < 4 || bitmap.height < 4) return bitmap
+
+        val width = bitmap.width
+        val height = bitmap.height
+        val srcPixels = IntArray(width * height)
+        val dstPixels = IntArray(width * height)
+
+        val safeBitmap = if (bitmap.config == Bitmap.Config.HARDWARE) {
+            bitmap.copy(Bitmap.Config.ARGB_8888, false)
+        } else {
+            bitmap
+        }
+        safeBitmap.getPixels(srcPixels, 0, width, 0, 0, width, height)
+
+        val warmFactor = warmth.coerceIn(-0.3f, 0.4f)
+        val smoothFactor = smoothness.coerceIn(0f, 0.8f)
+
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val idx = y * width + x
+                val color = srcPixels[idx]
+                val alpha = Color.alpha(color)
+
+                if (alpha < 30) {
+                    dstPixels[idx] = color
+                    continue
+                }
+
+                var r = Color.red(color)
+                var g = Color.green(color)
+                var b = Color.blue(color)
+
+                if (r > g && g > b && r > 60) {
+                    if (warmFactor != 0f) {
+                        r = (r + (30 * warmFactor)).toInt().coerceIn(0, 255)
+                        g = (g + (15 * warmFactor)).toInt().coerceIn(0, 255)
+                    }
+
+                    if (smoothFactor > 0f && x > 0 && x < width - 1 && y > 0 && y < height - 1) {
+                        val top = srcPixels[(y - 1) * width + x]
+                        val bottom = srcPixels[(y + 1) * width + x]
+                        val left = srcPixels[y * width + (x - 1)]
+                        val right = srcPixels[y * width + (x + 1)]
+
+                        val avgR = (Color.red(top) + Color.red(bottom) + Color.red(left) + Color.red(right) + r * 2) / 6
+                        val avgG = (Color.green(top) + Color.green(bottom) + Color.green(left) + Color.green(right) + g * 2) / 6
+                        val avgB = (Color.blue(top) + Color.blue(bottom) + Color.blue(left) + Color.blue(right) + b * 2) / 6
+
+                        r = (r * (1f - smoothFactor) + avgR * smoothFactor).toInt().coerceIn(0, 255)
+                        g = (g * (1f - smoothFactor) + avgG * smoothFactor).toInt().coerceIn(0, 255)
+                        b = (b * (1f - smoothFactor) + avgB * smoothFactor).toInt().coerceIn(0, 255)
+                    }
+                }
+
+                dstPixels[idx] = Color.argb(alpha, r, g, b)
+            }
+        }
+
+        val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        output.setPixels(dstPixels, 0, width, 0, 0, width, height)
+        return output
+    }
+
+    /**
+     * Subtle warm smile curve enhancement around mouth region for an approachable, professional portrait.
+     */
+    fun enhanceNaturalSmile(bitmap: Bitmap): Bitmap {
+        if (bitmap.isRecycled || bitmap.width < 10 || bitmap.height < 10) return bitmap
+
+        val width = bitmap.width
+        val height = bitmap.height
+        val output = if (bitmap.config == Bitmap.Config.HARDWARE) {
             bitmap.copy(Bitmap.Config.ARGB_8888, true)
         } else {
             bitmap.copy(Bitmap.Config.ARGB_8888, true)
         }
 
-        val canvas = Canvas(safeBitmap)
-        val paint = Paint().apply {
-            color = Color.parseColor("#C0C0C0") // Fine neutral silver boundary line
-            style = Paint.Style.STROKE
-            strokeWidth = 2f
-            isAntiAlias = true
+        val mouthCenterY = (height * 0.45f).toInt()
+        val mouthCenterX = width / 2
+        val radiusX = (width * 0.15f).toInt()
+        val radiusY = (height * 0.08f).toInt()
+
+        val pixels = IntArray(width * height)
+        output.getPixels(pixels, 0, width, 0, 0, width, height)
+
+        for (y in (mouthCenterY - radiusY).coerceAtLeast(0) until (mouthCenterY + radiusY).coerceAtMost(height)) {
+            for (x in (mouthCenterX - radiusX).coerceAtLeast(0) until (mouthCenterX + radiusX).coerceAtMost(width)) {
+                val idx = y * width + x
+                val color = pixels[idx]
+                val alpha = Color.alpha(color)
+                if (alpha > 30) {
+                    val r = (Color.red(color) * 1.05f).toInt().coerceIn(0, 255)
+                    val g = Color.green(color)
+                    val b = Color.blue(color)
+                    pixels[idx] = Color.argb(alpha, r, g, b)
+                }
+            }
         }
 
-        val rect = RectF(1f, 1f, safeBitmap.width.toFloat() - 1f, safeBitmap.height.toFloat() - 1f)
-        canvas.drawRect(rect, paint)
-        return safeBitmap
+        output.setPixels(pixels, 0, width, 0, 0, width, height)
+        return output
     }
+
+
 
     /**
      * Analyzes [inputBitmap]'s central face region luminance histogram and dynamic range
@@ -927,26 +1065,32 @@ class PassportPhotoProcessor(
     }
 
     /**
-     * Draws a soft, realistic drop shadow around [rect] so that the photo
-     * visually pops as if a physical photo print is resting on paper.
+     * Draws an authentic CSS-style outer box shadow spreading outward from the 4 outer edges of [rect],
+     * leaving zero shadow inside [rect] so the photo box interior remains solid white.
      */
-    private fun drawRealisticPhotoDropShadow(canvas: Canvas, rect: RectF) {
-        val shadowSteps = 6
-        for (i in shadowSteps downTo 1) {
-            val spread = i * 2.2f
-            val alpha = (16 - i * 2).coerceAtLeast(2)
+    private fun drawCssOuterBoxShadow(canvas: Canvas, rect: RectF) {
+        val maxBlur = 14f
+        val offsetY = 5f
+        val shadowSteps = 10
+
+        for (step in shadowSteps downTo 1) {
+            val ratio = step / shadowSteps.toFloat()
+            val spread = ratio * maxBlur
+            val alpha = ((1.0f - ratio) * 22).toInt().coerceIn(2, 26)
+
             val shadowPaint = Paint().apply {
                 color = Color.argb(alpha, 0, 0, 0)
                 style = Paint.Style.FILL
                 isAntiAlias = true
             }
-            val shadowRect = RectF(
-                rect.left - spread / 2f + 1.5f,
-                rect.top - spread / 2f + 2.5f,
-                rect.right + spread / 2f + 1.5f,
-                rect.bottom + spread / 2f + 2.5f
+
+            val outerShadowRect = RectF(
+                rect.left - spread,
+                rect.top - spread + (offsetY * ratio),
+                rect.right + spread,
+                rect.bottom + spread + (offsetY * ratio)
             )
-            canvas.drawRect(shadowRect, shadowPaint)
+            canvas.drawRect(outerShadowRect, shadowPaint)
         }
     }
 
@@ -964,8 +1108,8 @@ class PassportPhotoProcessor(
         val subjectW = portrait.width.toFloat()
         val subjectH = portrait.height.toFloat()
 
-        val marginX = targetW * 0.06f
-        val marginY = targetH * 0.06f
+        val marginX = targetW * 0.08f
+        val marginY = targetH * 0.08f
 
         val availableW = (targetW - 2f * marginX) * userScale
         val availableH = (targetH - 2f * marginY) * userScale
@@ -982,15 +1126,23 @@ class PassportPhotoProcessor(
 
         val photoDstRect = RectF(photoLeft, photoTop, photoRight, photoBottom)
 
-        // 1. Draw soft drop shadow around photo boundary so it looks like photo is kept on paper
-        drawRealisticPhotoDropShadow(canvas, photoDstRect)
+        // 1. Draw CSS-style outer box shadow spreading outward from the 4 outer edges
+        drawCssOuterBoxShadow(canvas, photoDstRect)
 
-        // 2. Draw portrait photo onto canvas
+        // 2. Fill photo card interior with solid pure white (0 shadow inside box)
+        val whiteFillPaint = Paint().apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL
+            isAntiAlias = true
+        }
+        canvas.drawRect(photoDstRect, whiteFillPaint)
+
+        // 3. Draw portrait photo inside box
         canvas.drawBitmap(portrait, null, photoDstRect, paint)
 
-        // 3. Draw inner boundary line enclosing photo on all 4 sides
+        // 4. Draw crisp border line along the 4 outer edges of photo
         val borderPaint = Paint().apply {
-            color = Color.parseColor("#808080") // Crisp neutral inner boundary
+            color = Color.parseColor("#808080") // Crisp neutral box boundary
             style = Paint.Style.STROKE
             strokeWidth = 3f
             isAntiAlias = true
@@ -1012,8 +1164,8 @@ class PassportPhotoProcessor(
         val inputW = portrait.width.toFloat()
         val inputH = portrait.height.toFloat()
 
-        val marginX = targetW * 0.06f
-        val marginY = targetH * 0.06f
+        val marginX = targetW * 0.08f
+        val marginY = targetH * 0.08f
 
         val availableW = (targetW - 2f * marginX) * userScale
         val availableH = (targetH - 2f * marginY) * userScale
@@ -1030,15 +1182,23 @@ class PassportPhotoProcessor(
 
         val photoDstRect = RectF(photoLeft, photoTop, photoRight, photoBottom)
 
-        // 1. Draw soft drop shadow around photo boundary so it looks like photo is kept on paper
-        drawRealisticPhotoDropShadow(canvas, photoDstRect)
+        // 1. Draw CSS-style outer box shadow spreading outward from the 4 outer edges
+        drawCssOuterBoxShadow(canvas, photoDstRect)
 
-        // 2. Draw portrait photo onto canvas
+        // 2. Fill photo card interior with solid pure white (0 shadow inside box)
+        val whiteFillPaint = Paint().apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL
+            isAntiAlias = true
+        }
+        canvas.drawRect(photoDstRect, whiteFillPaint)
+
+        // 3. Draw portrait photo inside box
         canvas.drawBitmap(portrait, null, photoDstRect, paint)
 
-        // 3. Draw inner boundary line enclosing photo on all 4 sides
+        // 4. Draw crisp border line along the 4 outer edges of photo
         val borderPaint = Paint().apply {
-            color = Color.parseColor("#808080") // Crisp neutral inner boundary
+            color = Color.parseColor("#808080")
             style = Paint.Style.STROKE
             strokeWidth = 3f
             isAntiAlias = true

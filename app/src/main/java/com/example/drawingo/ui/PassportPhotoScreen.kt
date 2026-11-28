@@ -60,6 +60,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -100,6 +101,8 @@ import com.example.drawingo.theme.StudioSurface
 import com.example.drawingo.theme.StudioText
 import com.example.drawingo.util.PassportPhotoProcessor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -121,6 +124,12 @@ fun PassportPhotoScreen(
     var refineHairAndEdges by remember { mutableStateOf(true) }
     var applyProfessionalTouch by remember { mutableStateOf(true) }
     var isGrayscale by remember { mutableStateOf(false) }
+
+    // Mini-Studio Advanced Options
+    var removeFlares by remember { mutableStateOf(true) }
+    var skinSmoothness by remember { mutableFloatStateOf(0.30f) }
+    var skinWarmth by remember { mutableFloatStateOf(0.10f) }
+    var enhanceSmile by remember { mutableStateOf(true) }
 
     // Custom Interactive Sliders & Offsets
     var brightnessOffset by remember { mutableIntStateOf(0) }
@@ -144,13 +153,74 @@ fun PassportPhotoScreen(
 
     var complianceResult by remember { mutableStateOf<PassportComplianceResult?>(null) }
     var showPosingGuideDialog by remember { mutableStateOf(false) }
+    var processingJob by remember { mutableStateOf<Job?>(null) }
 
-    fun processCapturedBitmap(inputBitmap: Bitmap) {
+    suspend fun processCapturedBitmap(inputBitmap: Bitmap) {
         isLiveCameraActive = false
         lastCapturedBitmap = inputBitmap
-        scope.launch {
-            isProcessing = true
-            try {
+        isProcessing = true
+        try {
+            val compliance = processor.evaluatePassportCompliance(inputBitmap)
+            complianceResult = compliance
+
+            val result = processor.createPassportPhoto(
+                inputBitmap = inputBitmap,
+                standard = selectedStandard,
+                removeBackground = removeBackground,
+                enhanceLighting = enhanceLighting,
+                refineHairAndEdges = refineHairAndEdges,
+                applyProfessionalTouch = applyProfessionalTouch,
+                isGrayscale = isGrayscale,
+                brightnessOffset = brightnessOffset,
+                contrastFactor = contrastFactor,
+                sharpnessIntensity = if (applyProfessionalTouch) sharpnessIntensity else 0f,
+                removeFlares = removeFlares,
+                skinSmoothness = skinSmoothness,
+                skinWarmth = skinWarmth,
+                enhanceSmile = enhanceSmile,
+                userRotationDegrees = userRotationDegrees,
+                userScale = userScale,
+                userOffsetX = userOffsetX,
+                userOffsetY = userOffsetY
+            )
+
+            if (result.isSuccess) {
+                val passportBitmap = result.getOrThrow()
+                val bytes = withContext(Dispatchers.Default) {
+                    processor.compressToJpegUnderLimit(passportBitmap)
+                }
+                val oldBitmap = resultBitmap
+                resultBitmap = passportBitmap
+                resultJpegBytes = bytes
+                if (oldBitmap != null && oldBitmap != passportBitmap && !oldBitmap.isRecycled) {
+                    oldBitmap.recycle()
+                }
+            } else {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, "Failed to apply passport filters.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        } catch (e: Exception) {
+            if (e !is kotlinx.coroutines.CancellationException) {
+                e.printStackTrace()
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, "Error processing photo.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        } finally {
+            isProcessing = false
+        }
+    }
+
+    suspend fun processPhotoUri(uri: Uri) {
+        currentPhotoUri = uri
+        isProcessing = true
+        try {
+            val inputBitmap = withContext(Dispatchers.IO) {
+                ImageUtils.loadAndCorrectBitmapFromUri(context, uri)
+            }
+
+            if (inputBitmap != null) {
                 val compliance = processor.evaluatePassportCompliance(inputBitmap)
                 complianceResult = compliance
 
@@ -165,6 +235,10 @@ fun PassportPhotoScreen(
                     brightnessOffset = brightnessOffset,
                     contrastFactor = contrastFactor,
                     sharpnessIntensity = if (applyProfessionalTouch) sharpnessIntensity else 0f,
+                    removeFlares = removeFlares,
+                    skinSmoothness = skinSmoothness,
+                    skinWarmth = skinWarmth,
+                    enhanceSmile = enhanceSmile,
                     userRotationDegrees = userRotationDegrees,
                     userScale = userScale,
                     userOffsetX = userOffsetX,
@@ -176,65 +250,24 @@ fun PassportPhotoScreen(
                     val bytes = withContext(Dispatchers.Default) {
                         processor.compressToJpegUnderLimit(passportBitmap)
                     }
+                    val oldBitmap = resultBitmap
                     resultBitmap = passportBitmap
                     resultJpegBytes = bytes
+                    if (oldBitmap != null && oldBitmap != passportBitmap && !oldBitmap.isRecycled) {
+                        oldBitmap.recycle()
+                    }
                 } else {
-                    Toast.makeText(context, "Failed to apply passport filters.", Toast.LENGTH_SHORT).show()
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            } finally {
-                isProcessing = false
-            }
-        }
-    }
-
-    fun processPhotoUri(uri: Uri) {
-        currentPhotoUri = uri
-        scope.launch {
-            isProcessing = true
-            try {
-                val inputBitmap = withContext(Dispatchers.IO) {
-                    ImageUtils.loadAndCorrectBitmapFromUri(context, uri)
-                }
-
-                if (inputBitmap != null) {
-                    val compliance = processor.evaluatePassportCompliance(inputBitmap)
-                    complianceResult = compliance
-
-                    val result = processor.createPassportPhoto(
-                        inputBitmap = inputBitmap,
-                        standard = selectedStandard,
-                        removeBackground = removeBackground,
-                        enhanceLighting = enhanceLighting,
-                        refineHairAndEdges = refineHairAndEdges,
-                        applyProfessionalTouch = applyProfessionalTouch,
-                        isGrayscale = isGrayscale,
-                        brightnessOffset = brightnessOffset,
-                        contrastFactor = contrastFactor,
-                        sharpnessIntensity = if (applyProfessionalTouch) sharpnessIntensity else 0f,
-                        userRotationDegrees = userRotationDegrees,
-                        userScale = userScale,
-                        userOffsetX = userOffsetX,
-                        userOffsetY = userOffsetY
-                    )
-
-                    if (result.isSuccess) {
-                        val passportBitmap = result.getOrThrow()
-                        val bytes = withContext(Dispatchers.Default) {
-                            processor.compressToJpegUnderLimit(passportBitmap)
-                        }
-                        resultBitmap = passportBitmap
-                        resultJpegBytes = bytes
-                    } else {
+                    withContext(Dispatchers.Main) {
                         Toast.makeText(context, "Failed to process photo.", Toast.LENGTH_SHORT).show()
                     }
                 }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            } finally {
-                isProcessing = false
             }
+        } catch (e: Exception) {
+            if (e !is kotlinx.coroutines.CancellationException) {
+                e.printStackTrace()
+            }
+        } finally {
+            isProcessing = false
         }
     }
 
@@ -249,28 +282,36 @@ fun PassportPhotoScreen(
         brightnessOffset,
         contrastFactor,
         sharpnessIntensity,
+        removeFlares,
+        skinSmoothness,
+        skinWarmth,
+        enhanceSmile,
         userRotationDegrees,
         userScale,
         userOffsetX,
         userOffsetY
     ) {
-        lastCapturedBitmap?.let { bitmap ->
-            processCapturedBitmap(bitmap)
-        } ?: currentPhotoUri?.let { uri ->
-            processPhotoUri(uri)
+        delay(150)
+        processingJob?.cancel()
+        processingJob = scope.launch {
+            lastCapturedBitmap?.let { bitmap ->
+                processCapturedBitmap(bitmap)
+            } ?: currentPhotoUri?.let { uri ->
+                processPhotoUri(uri)
+            }
         }
     }
 
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
-        uri?.let { processPhotoUri(it) }
+        uri?.let { scope.launch { processPhotoUri(it) } }
     }
 
     if (isLiveCameraActive) {
         PassportCameraView(
             onPhotoCaptured = { bitmap: Bitmap ->
-                processCapturedBitmap(bitmap)
+                scope.launch { processCapturedBitmap(bitmap) }
             },
             onClose = { isLiveCameraActive = false }
         )
@@ -340,7 +381,9 @@ fun PassportPhotoScreen(
                                         lastCapturedBitmap?.let { processCapturedBitmap(it) }
                                             ?: currentPhotoUri?.let { processPhotoUri(it) }
 
-                                        Toast.makeText(context, "✨ ML Kit AI Auto-Enhancement applied!", Toast.LENGTH_SHORT).show()
+                                        withContext(Dispatchers.Main) {
+                                            Toast.makeText(context, "✨ ML Kit AI Auto-Enhancement applied!", Toast.LENGTH_SHORT).show()
+                                        }
                                     }
                                 }
                             },
@@ -359,8 +402,10 @@ fun PassportPhotoScreen(
                         OutlinedButton(
                             onClick = {
                                 userRotationDegrees = (userRotationDegrees + 90) % 360
-                                lastCapturedBitmap?.let { processCapturedBitmap(it) }
-                                    ?: currentPhotoUri?.let { uri -> processPhotoUri(uri) }
+                                scope.launch {
+                                    lastCapturedBitmap?.let { processCapturedBitmap(it) }
+                                        ?: currentPhotoUri?.let { uri -> processPhotoUri(uri) }
+                                }
                             },
                             shape = CircleShape,
                             border = BorderStroke(1.dp, StudioOutline),
@@ -616,10 +661,11 @@ fun PassportPhotoScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
             ) {
-                TabRow(
+                ScrollableTabRow(
                     selectedTabIndex = selectedTabIndex,
                     containerColor = StudioSurface,
                     contentColor = StudioAccentUi,
+                    edgePadding = 0.dp,
                     indicator = { tabPositions ->
                         TabRowDefaults.SecondaryIndicator(
                             modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex]),
@@ -630,16 +676,21 @@ fun PassportPhotoScreen(
                     Tab(
                         selected = selectedTabIndex == 0,
                         onClick = { selectedTabIndex = 0 },
-                        text = { Text("Standard", fontWeight = FontWeight.SemiBold) }
+                        text = { Text("Standard & BG", fontWeight = FontWeight.SemiBold) }
                     )
                     Tab(
                         selected = selectedTabIndex == 1,
                         onClick = { selectedTabIndex = 1 },
-                        text = { Text("Lighting", fontWeight = FontWeight.SemiBold) }
+                        text = { Text("Lighting & Flare", fontWeight = FontWeight.SemiBold) }
                     )
                     Tab(
                         selected = selectedTabIndex == 2,
                         onClick = { selectedTabIndex = 2 },
+                        text = { Text("Skin & Smile", fontWeight = FontWeight.SemiBold) }
+                    )
+                    Tab(
+                        selected = selectedTabIndex == 3,
+                        onClick = { selectedTabIndex = 3 },
                         text = { Text("Hair & Touch", fontWeight = FontWeight.SemiBold) }
                     )
                 }
@@ -683,8 +734,10 @@ fun PassportPhotoScreen(
                                         .fillMaxWidth()
                                         .clickable {
                                             selectedStandard = std
-                                            lastCapturedBitmap?.let { processCapturedBitmap(it) }
-                                                ?: currentPhotoUri?.let { uri -> processPhotoUri(uri) }
+                                            scope.launch {
+                                                lastCapturedBitmap?.let { processCapturedBitmap(it) }
+                                                    ?: currentPhotoUri?.let { uri -> processPhotoUri(uri) }
+                                            }
                                         },
                                     shape = RoundedCornerShape(16.dp),
                                     colors = CardDefaults.cardColors(
@@ -705,8 +758,10 @@ fun PassportPhotoScreen(
                                             selected = (selectedStandard == std),
                                             onClick = {
                                                 selectedStandard = std
-                                                lastCapturedBitmap?.let { processCapturedBitmap(it) }
-                                                    ?: currentPhotoUri?.let { uri -> processPhotoUri(uri) }
+                                                scope.launch {
+                                                    lastCapturedBitmap?.let { processCapturedBitmap(it) }
+                                                        ?: currentPhotoUri?.let { uri -> processPhotoUri(uri) }
+                                                }
                                             },
                                             colors = RadioButtonDefaults.colors(selectedColor = StudioAccentUi)
                                         )
@@ -754,8 +809,10 @@ fun PassportPhotoScreen(
                                     checked = removeBackground,
                                     onCheckedChange = {
                                         removeBackground = it
-                                        lastCapturedBitmap?.let { processCapturedBitmap(it) }
-                                            ?: currentPhotoUri?.let { uri -> processPhotoUri(uri) }
+                                        scope.launch {
+                                            lastCapturedBitmap?.let { processCapturedBitmap(it) }
+                                                ?: currentPhotoUri?.let { uri -> processPhotoUri(uri) }
+                                        }
                                     },
                                     colors = SwitchDefaults.colors(
                                         checkedThumbColor = Color.White,
@@ -767,7 +824,7 @@ fun PassportPhotoScreen(
                     }
 
                     1 -> {
-                        // Lighting & Color Tab
+                        // Lighting & Flare Tab
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -782,12 +839,12 @@ fun PassportPhotoScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Grayscale / Black & White Mode", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = StudioText)
-                                    Text("Converts photo to monochrome B&W style", style = MaterialTheme.typography.bodySmall, color = StudioMutedText)
+                                    Text("Remove Light Flares & Glare", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = StudioText)
+                                    Text("Eliminates bright lens reflections & skin glare", style = MaterialTheme.typography.bodySmall, color = StudioMutedText)
                                 }
                                 Switch(
-                                    checked = isGrayscale,
-                                    onCheckedChange = { isGrayscale = it },
+                                    checked = removeFlares,
+                                    onCheckedChange = { removeFlares = it },
                                     colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = StudioAccentUi)
                                 )
                             }
@@ -841,6 +898,80 @@ fun PassportPhotoScreen(
                     }
 
                     2 -> {
+                        // Skin & Smile Tab
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(StudioControl)
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Enhance Natural Smile", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = StudioText)
+                                    Text("Warm natural facial expression boost", style = MaterialTheme.typography.bodySmall, color = StudioMutedText)
+                                }
+                                Switch(
+                                    checked = enhanceSmile,
+                                    onCheckedChange = { enhanceSmile = it },
+                                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = StudioAccentUi)
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Grayscale / Black & White Mode", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = StudioText)
+                                    Text("Converts photo to monochrome B&W style", style = MaterialTheme.typography.bodySmall, color = StudioMutedText)
+                                }
+                                Switch(
+                                    checked = isGrayscale,
+                                    onCheckedChange = { isGrayscale = it },
+                                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = StudioAccentUi)
+                                )
+                            }
+
+                            Column {
+                                Text(
+                                    text = "Skin Texture Smoothness (${(skinSmoothness * 100).toInt()}%)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = StudioText
+                                )
+                                Slider(
+                                    value = skinSmoothness,
+                                    onValueChange = { skinSmoothness = it },
+                                    valueRange = 0f..0.8f,
+                                    colors = SliderDefaults.colors(thumbColor = StudioAccentUi, activeTrackColor = StudioAccentUi)
+                                )
+                            }
+
+                            Column {
+                                Text(
+                                    text = "Skin Tone Warmth (${(skinWarmth * 100).toInt()}%)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = StudioText
+                                )
+                                Slider(
+                                    value = skinWarmth,
+                                    onValueChange = { skinWarmth = it },
+                                    valueRange = -0.2f..0.4f,
+                                    colors = SliderDefaults.colors(thumbColor = StudioAccentUi, activeTrackColor = StudioAccentUi)
+                                )
+                            }
+                        }
+                    }
+
+                    3 -> {
                         // Hair & Detail Polish Tab
                         Column(
                             modifier = Modifier

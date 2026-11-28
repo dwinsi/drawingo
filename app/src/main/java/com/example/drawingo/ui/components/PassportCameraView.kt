@@ -142,9 +142,20 @@ fun PassportCameraView(
             ContextCompat.getMainExecutor(context),
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                    val rawBitmap = BitmapFactory.decodeFile(photoFile.absolutePath)
-                    val rotatedBitmap = rotateBitmapIfNecessary(rawBitmap, photoFile.absolutePath, lensFacing)
-                    onPhotoCaptured(rotatedBitmap)
+                    try {
+                        val rawBitmap = BitmapFactory.decodeFile(photoFile.absolutePath)
+                        if (rawBitmap != null) {
+                            val rotatedBitmap = rotateBitmapIfNecessary(rawBitmap, photoFile.absolutePath, lensFacing)
+                            onPhotoCaptured(rotatedBitmap)
+                        } else {
+                            isCapturing = false
+                            statusMessage = "Photo decode failed. Try again."
+                        }
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                        isCapturing = false
+                        statusMessage = "Photo capture error."
+                    }
                 }
 
                 override fun onError(exc: ImageCaptureException) {
@@ -519,42 +530,48 @@ private fun analyzeFaceAlignment(imageProxy: ImageProxy): Boolean {
 }
 
 private fun rotateBitmapIfNecessary(bitmap: Bitmap, photoPath: String, lensFacing: Int): Bitmap {
-    var degrees = 0f
-    try {
-        val ei = androidx.exifinterface.media.ExifInterface(photoPath)
-        val orientation = ei.getAttributeInt(
-            androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
-            androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL
-        )
-        degrees = when (orientation) {
-            androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-            androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-            androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-            else -> 0f
+    if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) return bitmap
+    return try {
+        var degrees = 0f
+        try {
+            val ei = androidx.exifinterface.media.ExifInterface(photoPath)
+            val orientation = ei.getAttributeInt(
+                androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
+                androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL
+            )
+            degrees = when (orientation) {
+                androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                else -> 0f
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
+
+        if (degrees == 0f && bitmap.width > bitmap.height) {
+            degrees = 90f
+        }
+
+        val matrix = Matrix()
+        if (degrees != 0f) {
+            matrix.postRotate(degrees)
+        }
+        if (lensFacing == CameraSelector.LENS_FACING_FRONT) {
+            matrix.postScale(-1f, 1f)
+        }
+
+        if (degrees == 0f && lensFacing != CameraSelector.LENS_FACING_FRONT) {
+            return bitmap
+        }
+
+        val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        if (rotated != bitmap && !bitmap.isRecycled) {
+            bitmap.recycle()
+        }
+        rotated
     } catch (e: Exception) {
         e.printStackTrace()
+        bitmap
     }
-
-    if (degrees == 0f && bitmap.width > bitmap.height) {
-        degrees = 90f
-    }
-
-    val matrix = Matrix()
-    if (degrees != 0f) {
-        matrix.postRotate(degrees)
-    }
-    if (lensFacing == CameraSelector.LENS_FACING_FRONT) {
-        matrix.postScale(-1f, 1f)
-    }
-
-    if (degrees == 0f && lensFacing != CameraSelector.LENS_FACING_FRONT) {
-        return bitmap
-    }
-
-    val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
-    if (rotated != bitmap) {
-        bitmap.recycle()
-    }
-    return rotated
 }
