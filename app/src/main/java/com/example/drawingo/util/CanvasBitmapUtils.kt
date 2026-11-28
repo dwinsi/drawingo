@@ -29,6 +29,15 @@ object CanvasBitmapUtils {
 
         // Background paper color
         val bgColor = 0xFFFFFFFF.toInt()
+
+        // If a background image is present and no strokes exist, export the exact background image itself
+        if (backgroundImagePath != null && strokes.isEmpty()) {
+            val bgBitmap = android.graphics.BitmapFactory.decodeFile(backgroundImagePath)
+            if (bgBitmap != null) {
+                return bgBitmap
+            }
+        }
+
         canvas.drawColor(bgColor)
         
         // Draw background image if present

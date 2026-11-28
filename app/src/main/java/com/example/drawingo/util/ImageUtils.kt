@@ -14,6 +14,11 @@ import java.io.InputStream
 
 object ImageUtils {
 
+    fun loadAndCorrectBitmapFromUri(context: Context, uri: Uri, reqWidth: Int = 2048, reqHeight: Int = 2048): Bitmap? {
+        val sampled = decodeSampledBitmapFromUri(context, uri, reqWidth, reqHeight) ?: return null
+        return rotateImageIfRequired(context, sampled, uri)
+    }
+
     suspend fun saveImageToInternalStorage(context: Context, imageUri: Uri, projectId: Long?): String? = withContext(Dispatchers.IO) {
         try {
             val bitmap = decodeSampledBitmapFromUri(context, imageUri, 2048, 2048) ?: return@withContext null

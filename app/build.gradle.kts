@@ -39,6 +39,12 @@ android {
         excludes += "/META-INF/{AL2.0,LGPL2.1}"
       }
     }
+
+    testOptions {
+      unitTests {
+        isIncludeAndroidResources = true
+      }
+    }
 }
 
 kotlin {
@@ -76,9 +82,13 @@ dependencies {
   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
   debugImplementation(libs.androidx.compose.ui.test.manifest)
 
-  // Local tests: jUnit, coroutines, Android runner
+  // Local tests: jUnit, coroutines, Android runner, Robolectric
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
+  testImplementation(libs.robolectric)
+  testImplementation(libs.androidx.test.core)
+  testImplementation(libs.androidx.compose.ui.test.junit4)
+  testImplementation(libs.androidx.compose.ui.test.manifest)
 
   // Instrumented tests: jUnit rules and runners
   androidTestImplementation(libs.androidx.test.core)
@@ -93,4 +103,18 @@ dependencies {
 
   // Serialization
   implementation(libs.gson)
+
+  // Coroutines Play Services interop (for ML Kit await tasks)
+  implementation(libs.kotlinx.coroutines.play.services)
+
+  // ML Kit & ARCore
+  implementation(libs.mlkit.subject.segmentation)
+  implementation(libs.mlkit.vision.common)
+  implementation(libs.arcore)
+
+  // CameraX
+  implementation(libs.androidx.camera.core)
+  implementation(libs.androidx.camera.camera2)
+  implementation(libs.androidx.camera.lifecycle)
+  implementation(libs.androidx.camera.view)
 }

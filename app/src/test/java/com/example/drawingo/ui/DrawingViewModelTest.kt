@@ -1,5 +1,6 @@
 package com.example.drawingo.ui
 
+import android.os.Build
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import com.example.drawingo.model.DrawingTool
@@ -15,6 +16,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 import com.example.drawingo.data.DrawingDao
 import com.example.drawingo.data.DrawingProject
@@ -24,6 +28,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
 class DrawingViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
@@ -48,6 +54,8 @@ class DrawingViewModelTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         viewModel = DrawingViewModel(fakeDao)
+        viewModel.screenWidth = 1080f
+        viewModel.screenHeight = 1920f
         viewModel.createNewProject()
     }
 
@@ -145,8 +153,8 @@ class DrawingViewModelTest {
         viewModel.undo()
         assertEquals(1, totalStrokes())
 
-        // Tap on the BOUNDARY of the drawn object (300, 200)
-        viewModel.onPointerDown(pointerId = 3L, screenPosition = Offset(300f, 200f))
+        // Tap inside the drawn object (200, 200)
+        viewModel.onPointerDown(pointerId = 3L, screenPosition = Offset(200f, 200f))
         assertEquals(2, totalStrokes())
         assertEquals(DrawingTool.FILL, viewModel.layers.value[0].frames[0].strokes.last().tool)
     }

@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.CenterFocusWeak
 import androidx.compose.material.icons.rounded.Flip
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,7 +51,9 @@ fun SideFeatureRail(
     symmetryMode: com.example.drawingo.model.SymmetryMode,
     onLayersClick: () -> Unit,
     onZenModeClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onObjectArClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onPassportPhotoClick: () -> Unit = {}
 ) {
     Surface(
         modifier = modifier
@@ -68,6 +72,16 @@ fun SideFeatureRail(
                 label = "Magic",
                 selected = isMagicMotionVisible,
                 onClick = onToggleMagicMotion
+            )
+            RailIconButton(
+                icon = Icons.Rounded.Badge,
+                label = "Passport",
+                onClick = onPassportPhotoClick
+            )
+            RailIconButton(
+                icon = Icons.Rounded.ViewInAr,
+                label = "Object AR",
+                onClick = onObjectArClick
             )
             RailIconButton(
                 icon = Icons.Rounded.Movie,

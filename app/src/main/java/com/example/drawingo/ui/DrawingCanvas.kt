@@ -1,6 +1,8 @@
 package com.example.drawingo.ui
 
 import android.net.Uri
+import androidx.compose.material.icons.rounded.Badge
+import com.example.drawingo.ui.components.PassportPhotoDialog
 import com.example.drawingo.util.SprayRenderer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -58,6 +60,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -77,6 +80,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import android.graphics.Bitmap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -110,6 +115,22 @@ import com.example.drawingo.model.CanvasPaperStyle
 import com.example.drawingo.model.AnimationCategory
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
+import androidx.compose.ui.window.DialogProperties
+import com.example.drawingo.ar.DefaultSubjectSegmenterWrapper
+import com.example.drawingo.ar.DrawingoObjectProcessor
+import com.example.drawingo.ar.ui.DrawingoObjectCanvasOverlay
+import com.example.drawingo.ar.ui.DrawingoObjectDockControls
+import com.example.drawingo.ar.ui.DrawingoObjectUiState
+import com.example.drawingo.ar.ui.DrawingoObjectViewModel
+import com.example.drawingo.ar.ui.LassoSelectionOverlay
+import com.example.drawingo.ar.ui.DrawingoArCameraScreen
+import com.example.drawingo.ar.ui.StickerLibraryTray
+import com.example.drawingo.ar.ui.MultiSubjectPickerOverlay
+import com.example.drawingo.data.DefaultDrawingoObjectRepository
+import com.example.drawingo.data.DrawingoObjectEntity
+import com.example.drawingo.data.DrawingDatabase
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.semantics.contentDescription
@@ -159,6 +180,7 @@ val DockShadow = Color(0x33000000)
 fun DrawingCanvas(
     viewModel: DrawingViewModel,
     onNavigateBack: () -> Unit,
+    onNavigateToPassportScreen: () -> Unit = {},
     modifier: Modifier = Modifier,
     themeMode: DrawingoThemeMode = DrawingoThemeMode.SYSTEM,
     onThemeModeChange: (DrawingoThemeMode) -> Unit = {}
@@ -188,6 +210,38 @@ fun DrawingCanvas(
     val canvasScale by viewModel.canvasScale.collectAsState()
     val canvasOffsetX by viewModel.canvasOffsetX.collectAsState()
     val canvasOffsetY by viewModel.canvasOffsetY.collectAsState()
+
+    var showObjectArDialog by remember { mutableStateOf(false) }
+    var arCapturedImageUri by remember { mutableStateOf<Uri?>(null) }
+    
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        if (success) {
+            showObjectArDialog = true
+        }
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+        if (isGranted) {
+            val file = File(context.cacheDir, "drawingo_ar_capture_${System.currentTimeMillis()}.jpg")
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            arCapturedImageUri = uri
+            cameraLauncher.launch(uri)
+        } else {
+            android.widget.Toast.makeText(context, "Camera permission is required for Object AR", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val launchArCameraFlow = {
+        val permissionCheck = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA)
+        if (permissionCheck == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            val file = File(context.cacheDir, "drawingo_ar_capture_${System.currentTimeMillis()}.jpg")
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            arCapturedImageUri = uri
+            cameraLauncher.launch(uri)
+        } else {
+            cameraPermissionLauncher.launch(android.Manifest.permission.CAMERA)
+        }
+    }
 
     var isToolDrawerExpanded by remember { mutableStateOf(false) }
     val completedStrokes by viewModel.completedStrokes.collectAsState()
@@ -436,6 +490,7 @@ fun DrawingCanvas(
                 onClear = { viewModel.clearCanvas() },
                 onHideMenuClick = { showMenus = false },
                 onZenModeClick = { isZenMode = true },
+                onObjectArClick = launchArCameraFlow,
                 onLayersClick = { showLayersMenu = true },
                 onPaperStyleClick = { showPaperStyleMenu = true },
                 onSaveEditableProject = {
@@ -462,7 +517,8 @@ fun DrawingCanvas(
                         .putBoolean("tool_caddy_on_left", toolCaddyOnLeft)
                         .putFloat("tool_caddy_offset_y_dp", 0f)
                         .apply()
-                }
+                },
+                onPassportPhotoClick = onNavigateToPassportScreen
             )
         }
         
@@ -747,6 +803,195 @@ fun DrawingCanvas(
             }
         }
 
+        if (showObjectArDialog && arCapturedImageUri != null) {
+            Dialog(
+                onDismissRequest = { showObjectArDialog = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    val arViewModel: DrawingoObjectViewModel = viewModel()
+                    val uiState by arViewModel.uiState.collectAsState()
+                    val processor = remember { DrawingoObjectProcessor() }
+                    val coroutineScope = rememberCoroutineScope()
+                    val repository = remember { DefaultDrawingoObjectRepository(DrawingDatabase.getDatabase(context).drawingoObjectDao()) }
+                    val savedObjects by repository.getAllObjects().collectAsState(initial = emptyList())
+                    var retryTrigger by remember { mutableIntStateOf(0) }
+                    var useAutoAi by remember { mutableStateOf(false) }
+
+                    fun saveAndLoadCutout(cutout: Bitmap) {
+                        coroutineScope.launch {
+                            val fileName = "cutout_${System.currentTimeMillis()}.png"
+                            val savedPath = repository.saveCutoutBitmap(context, cutout, fileName)
+                            val entity = DrawingoObjectEntity(
+                                projectId = viewModel.currentProjectId.value ?: 0L,
+                                originalImagePath = arCapturedImageUri?.toString().orEmpty(),
+                                cutoutImagePath = savedPath
+                            )
+                            repository.saveObject(entity)
+                            arViewModel.loadCutout(cutout)
+                        }
+                    }
+
+                    val capturedBitmap = remember(arCapturedImageUri) {
+                        try {
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                                val source = android.graphics.ImageDecoder.createSource(context.contentResolver, arCapturedImageUri!!)
+                                android.graphics.ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
+                                    decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+                                    decoder.isMutableRequired = true
+                                }
+                            } else {
+                                @Suppress("DEPRECATION")
+                                android.provider.MediaStore.Images.Media.getBitmap(context.contentResolver, arCapturedImageUri)
+                            }
+                        } catch (e: Exception) {
+                            null
+                        }
+                    }
+
+                    LaunchedEffect(useAutoAi, retryTrigger) {
+                        if (useAutoAi && capturedBitmap != null) {
+                            arViewModel.setLoading()
+                            val result = processor.processAndCrop(capturedBitmap)
+                            if (result.isSuccess) {
+                                saveAndLoadCutout(result.getOrNull()!!)
+                            } else {
+                                val errorMsg = result.exceptionOrNull()?.message ?: "Failed to process image"
+                                arViewModel.setError(errorMsg)
+                            }
+                        }
+                    }
+
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        var showArCameraScreen by remember { mutableStateOf(false) }
+                        var isHarmonized by remember { mutableStateOf(true) }
+
+                        if (uiState is DrawingoObjectUiState.Ready) {
+                            val readyState = uiState as DrawingoObjectUiState.Ready
+
+                            if (showArCameraScreen) {
+                                DrawingoArCameraScreen(
+                                    cutoutBitmap = readyState.cutoutBitmap,
+                                    selectedMotion = readyState.selectedMotion,
+                                    onClose = { showArCameraScreen = false },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                DrawingoObjectCanvasOverlay(
+                                    uiState = readyState,
+                                    onStrokeDrawn = { arViewModel.addStroke(it) },
+                                    isHarmonized = isHarmonized,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+
+                                DrawingoObjectDockControls(
+                                    selectedMotion = readyState.selectedMotion,
+                                    onMotionSelected = { arViewModel.applyMagicMotion(it) },
+                                    modifier = Modifier.align(Alignment.BottomCenter)
+                                )
+
+                                var showStickerTray by remember { mutableStateOf(false) }
+
+                                Column(
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .fillMaxWidth()
+                                        .statusBarsPadding()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = { useAutoAi = false; arViewModel.setLoading() },
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                            shape = RoundedCornerShape(20.dp)
+                                        ) {
+                                            Text("Retry 🔄")
+                                        }
+
+                                        OutlinedButton(
+                                            onClick = { isHarmonized = !isHarmonized },
+                                            colors = ButtonDefaults.outlinedButtonColors(
+                                                contentColor = if (isHarmonized) MaterialTheme.colorScheme.tertiary else Color.LightGray
+                                            ),
+                                            shape = RoundedCornerShape(20.dp)
+                                        ) {
+                                            Text(if (isHarmonized) "✨ Harmonized" else "✨ Harmonize")
+                                        }
+
+                                        OutlinedButton(
+                                            onClick = { showStickerTray = !showStickerTray },
+                                            colors = ButtonDefaults.outlinedButtonColors(
+                                                contentColor = if (showStickerTray) MaterialTheme.colorScheme.primary else Color.White
+                                            ),
+                                            shape = RoundedCornerShape(20.dp)
+                                        ) {
+                                            Text("Stickers 🖼️")
+                                        }
+
+                                        Button(
+                                            onClick = { showArCameraScreen = true },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = MaterialTheme.colorScheme.tertiary,
+                                                contentColor = MaterialTheme.colorScheme.onTertiary
+                                            ),
+                                            shape = RoundedCornerShape(20.dp)
+                                        ) {
+                                            Text("Place 🌐")
+                                        }
+
+                                        Button(
+                                            onClick = { showObjectArDialog = false },
+                                            shape = RoundedCornerShape(20.dp)
+                                        ) {
+                                            Text("Done")
+                                        }
+                                    }
+
+                                    AnimatedVisibility(visible = showStickerTray) {
+                                        StickerLibraryTray(
+                                            savedObjects = savedObjects,
+                                            onStickerSelected = { bitmap ->
+                                                arViewModel.loadCutout(bitmap)
+                                                showStickerTray = false
+                                            },
+                                            onAddNewStickerClick = launchArCameraFlow,
+                                            onDeleteStickerClick = { entity ->
+                                                coroutineScope.launch { repository.deleteObject(entity) }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        } else if (useAutoAi && capturedBitmap != null) {
+                            MultiSubjectPickerOverlay(
+                                capturedBitmap = capturedBitmap,
+                                onCutoutReady = { saveAndLoadCutout(it) },
+                                onLassoRequested = { useAutoAi = false },
+                                onCancel = { showObjectArDialog = false }
+                            )
+                        } else if (capturedBitmap != null) {
+                            LassoSelectionOverlay(
+                                capturedBitmap = capturedBitmap,
+                                onObjectSelected = { saveAndLoadCutout(it) },
+                                onAutoAiRequested = { useAutoAi = true },
+                                onCancel = { showObjectArDialog = false }
+                            )
+                        } else {
+                            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                        }
+                    }
+                }
+            }
+        }
+
         if (showLayersMenu) {
             LayersBottomSheet(
                 layers = layers,
@@ -786,6 +1031,7 @@ fun TopKeepBar(
     onClear: () -> Unit,
     onHideMenuClick: () -> Unit,
     onZenModeClick: () -> Unit = {},
+    onObjectArClick: () -> Unit = {},
     onLayersClick: () -> Unit,
     onPaperStyleClick: () -> Unit,
     onSaveEditableProject: () -> Unit = {},
@@ -796,7 +1042,8 @@ fun TopKeepBar(
     themeMode: DrawingoThemeMode = DrawingoThemeMode.SYSTEM,
     onThemeModeChange: (DrawingoThemeMode) -> Unit = {},
     toolCaddyOnLeft: Boolean = false,
-    onToggleToolCaddySide: () -> Unit = {}
+    onToggleToolCaddySide: () -> Unit = {},
+    onPassportPhotoClick: () -> Unit = {}
 ) {
     var actionsExpanded by remember { mutableStateOf(false) }
     var showClearConfirmation by remember { mutableStateOf(false) }
@@ -818,6 +1065,12 @@ fun TopKeepBar(
         CompactAction(Icons.Rounded.Close, "Hide menus", size = 40.dp, onClick = onHideMenuClick)
         CompactAction(Icons.Rounded.Image, "Gallery", size = 40.dp, onClick = onGalleryClick)
         CompactAction(
+            icon = Icons.Rounded.ViewInAr,
+            label = "Object AR",
+            size = 40.dp,
+            onClick = onObjectArClick
+        )
+        CompactAction(
             icon = Icons.Rounded.AutoAwesome,
             label = "Animation",
             selected = isAnimationDockVisible,
@@ -830,6 +1083,11 @@ fun TopKeepBar(
         Box {
             CompactAction(Icons.Rounded.MoreVert, "More actions", size = 40.dp, onClick = { actionsExpanded = true })
             DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
+                DropdownMenuItem(
+                    text = { Text("Object AR") },
+                    leadingIcon = { Icon(Icons.Rounded.ViewInAr, contentDescription = null) },
+                    onClick = { actionsExpanded = false; onObjectArClick() }
+                )
                 DropdownMenuItem(
                     text = { Text("Focus mode") },
                     leadingIcon = { Icon(Icons.Rounded.CenterFocusWeak, contentDescription = null) },
@@ -868,6 +1126,11 @@ fun TopKeepBar(
                     text = { Text("Save editable project") },
                     leadingIcon = { Icon(Icons.Rounded.Save, contentDescription = null) },
                     onClick = { actionsExpanded = false; onSaveEditableProject() }
+                )
+                DropdownMenuItem(
+                    text = { Text("Passport photo generator") },
+                    leadingIcon = { Icon(Icons.Rounded.Badge, contentDescription = null) },
+                    onClick = { actionsExpanded = false; onPassportPhotoClick() }
                 )
                 DropdownMenuItem(
                     text = { Text("Save as PNG") },

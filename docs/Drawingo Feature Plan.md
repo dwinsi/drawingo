@@ -28,6 +28,13 @@ Ideas below are not implemented unless the app overview says otherwise. Prioriti
 - Clearer project rename/delete controls.
 - Evaluate animated export only if it can be implemented reliably on-device and with clear storage controls.
 
+### Augmented Reality (AR) & Spatial Creativity
+
+- **Drawingo Object (AR Capture & Customization):** Snap photos of real toys/objects, isolate them on-device with ML Kit Subject Segmentation, paint/doodle on top of them, and place them into the real world with ARCore surface tracking and local Magic Motion animation loops. See detailed specification in [drawingo-object-ar.md](drawingo-object-ar.md).
+- **AR Tracing Desk:** Lock digital canvas stencils onto physical desks with opacity controls for real-world paper tracing.
+- **AR Wall Gallery:** Hang local Room database project previews in 3D frames on physical walls using vertical plane detection.
+- **3D Air Drawing:** Draw continuous 3D glowing neon or watercolor ribbon strokes in physical space using ARCore device motion.
+
 ## Product and engineering constraints
 
 - Drawing content stays on-device. Do not add cloud AI, video/image generation services, analytics, accounts, advertising, or social collection.

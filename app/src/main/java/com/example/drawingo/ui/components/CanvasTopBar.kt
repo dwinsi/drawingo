@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
@@ -84,7 +85,8 @@ fun TopKeepBar(
     themeMode: DrawingoThemeMode = DrawingoThemeMode.SYSTEM,
     onThemeModeChange: (DrawingoThemeMode) -> Unit = {},
     toolCaddyOnLeft: Boolean = false,
-    onToggleToolCaddySide: () -> Unit = {}
+    onToggleToolCaddySide: () -> Unit = {},
+    onPassportPhotoClick: () -> Unit = {}
 ) {
     var actionsExpanded by remember { mutableStateOf(false) }
     var showClearConfirmation by remember { mutableStateOf(false) }
@@ -122,6 +124,11 @@ fun TopKeepBar(
                 DropdownMenuItem(
                     text = { Text("Save as JPEG") },
                     onClick = { actionsExpanded = false; onExportClick("JPEG") }
+                )
+                DropdownMenuItem(
+                    text = { Text("Passport photo generator") },
+                    leadingIcon = { Icon(Icons.Rounded.Badge, contentDescription = null) },
+                    onClick = { actionsExpanded = false; onPassportPhotoClick() }
                 )
                 DropdownMenuItem(
                     text = { Text("Appearance: ${themeMode.label}") },

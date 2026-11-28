@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Image
@@ -69,6 +70,7 @@ import com.example.drawingo.theme.StudioMutedText
 import com.example.drawingo.theme.StudioOutline
 import com.example.drawingo.theme.StudioSurface
 import com.example.drawingo.theme.StudioText
+import com.example.drawingo.ui.components.PassportPhotoDialog
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -79,7 +81,8 @@ import kotlinx.coroutines.withContext
 @Composable
 fun GalleryScreen(
     viewModel: DrawingViewModel,
-    onNavigateToCanvas: () -> Unit
+    onNavigateToCanvas: () -> Unit,
+    onNavigateToPassportScreen: () -> Unit = {}
 ) {
     val projects by viewModel.allProjects.collectAsState()
     val context = LocalContext.current
@@ -154,6 +157,14 @@ fun GalleryScreen(
                         onClick = {
                             fabMenuExpanded = false
                             galleryLauncher.launch("image/*")
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Passport photo studio") },
+                        leadingIcon = { Icon(Icons.Rounded.Badge, contentDescription = null) },
+                        onClick = {
+                            fabMenuExpanded = false
+                            onNavigateToPassportScreen()
                         }
                     )
                 }

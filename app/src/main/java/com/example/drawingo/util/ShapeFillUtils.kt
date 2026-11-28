@@ -164,7 +164,7 @@ object ShapeFillUtils {
         val bmpWidth = (width * scale).toInt().coerceAtLeast(1)
         val bmpHeight = (height * scale).toInt().coerceAtLeast(1)
 
-        val bitmap = android.graphics.Bitmap.createBitmap(bmpWidth, bmpHeight, android.graphics.Bitmap.Config.ALPHA_8)
+        val bitmap = android.graphics.Bitmap.createBitmap(bmpWidth, bmpHeight, android.graphics.Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(bitmap)
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             style = android.graphics.Paint.Style.STROKE
@@ -193,24 +193,22 @@ object ShapeFillUtils {
             canvas.drawPath(path, paint)
         }
 
-        val pixels = ByteArray(bmpWidth * bmpHeight)
-        val byteBuffer = java.nio.ByteBuffer.allocateDirect(pixels.size)
-        bitmap.copyPixelsToBuffer(byteBuffer)
-        byteBuffer.rewind()
-        byteBuffer.get(pixels)
+        val pixels = IntArray(bmpWidth * bmpHeight)
+        bitmap.getPixels(pixels, 0, bmpWidth, 0, 0, bmpWidth, bmpHeight)
 
         val startX = (point.x * scale).toInt().coerceIn(0, bmpWidth - 1)
         val startY = (point.y * scale).toInt().coerceIn(0, bmpHeight - 1)
 
-        // Check if user clicked on a stroke boundary (alpha channel is non-zero, mapping to -1 in signed byte)
-        if (pixels[startY * bmpWidth + startX] != 0.toByte()) return null
+        // Check if user clicked on a stroke boundary (alpha channel > 0)
+        if (android.graphics.Color.alpha(pixels[startY * bmpWidth + startX]) > 0) return null
 
+        val fillState = ByteArray(bmpWidth * bmpHeight)
         val queue = IntArray(bmpWidth * bmpHeight * 2)
         var head = 0
         var tail = 0
         queue[tail++] = startX
         queue[tail++] = startY
-        pixels[startY * bmpWidth + startX] = 1.toByte()
+        fillState[startY * bmpWidth + startX] = 1.toByte()
 
         val dx = intArrayOf(-1, 1, 0, 0)
         val dy = intArrayOf(0, 0, -1, 1)
@@ -224,8 +222,8 @@ object ShapeFillUtils {
                 val ny = y + dy[i]
                 if (nx in 0 until bmpWidth && ny in 0 until bmpHeight) {
                     val idx = ny * bmpWidth + nx
-                    if (pixels[idx] == 0.toByte()) {
-                        pixels[idx] = 1.toByte()
+                    if (fillState[idx] == 0.toByte() && android.graphics.Color.alpha(pixels[idx]) == 0) {
+                        fillState[idx] = 1.toByte()
                         queue[tail++] = nx
                         queue[tail++] = ny
                     }
@@ -240,7 +238,7 @@ object ShapeFillUtils {
         for (y in 0 until bmpHeight) {
             for (x in 0 until bmpWidth) {
                 val idx = y * bmpWidth + x
-                if (pixels[idx] == 1.toByte() && (x == 0 || (pixels[idx - 1] != 1.toByte() && pixels[idx - 1] != 2.toByte()))) {
+                if (fillState[idx] == 1.toByte() && (x == 0 || (fillState[idx - 1] != 1.toByte() && fillState[idx - 1] != 2.toByte()))) {
                     val contour = mutableListOf<Offset>()
                     var cx = x
                     var cy = y
@@ -248,7 +246,7 @@ object ShapeFillUtils {
 
                     do {
                         contour.add(Offset(cx / scale, cy / scale))
-                        pixels[cy * bmpWidth + cx] = 2.toByte()
+                        fillState[cy * bmpWidth + cx] = 2.toByte()
 
                         var found = false
                         val startDir = (dir + 6) % 8
@@ -257,7 +255,7 @@ object ShapeFillUtils {
                             val nx = cx + traceDx[nextDir]
                             val ny = cy + traceDy[nextDir]
                             if (nx in 0 until bmpWidth && ny in 0 until bmpHeight) {
-                                val pVal = pixels[ny * bmpWidth + nx]
+                                val pVal = fillState[ny * bmpWidth + nx]
                                 if (pVal == 1.toByte() || pVal == 2.toByte()) {
                                     cx = nx
                                     cy = ny

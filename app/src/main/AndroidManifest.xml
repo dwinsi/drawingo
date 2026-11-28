@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Camera hardware features for AR (Optional) -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.ar"
+        android:required="false" />
+
     <application
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
@@ -32,7 +42,16 @@
                 android:resource="@xml/provider_paths" />
         </provider>
 
-    </application>
+        <!-- Optional ARCore feature declaration -->
+        <meta-data
+            android:name="com.google.ar.core"
+            android:value="optional" />
 
+        <!-- Unbundled ML Kit Subject Segmentation Model download on demand -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="segment" />
+
+    </application>
 
 </manifest>

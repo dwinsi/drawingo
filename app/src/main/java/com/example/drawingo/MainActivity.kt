@@ -24,6 +24,7 @@ import com.example.drawingo.theme.DrawingoThemeMode
 import com.example.drawingo.ui.DrawingCanvas
 import com.example.drawingo.ui.DrawingViewModel
 import com.example.drawingo.ui.GalleryScreen
+import com.example.drawingo.ui.PassportPhotoScreen
 
 /** Main activity hosting the drawing and animation canvas. */
 class MainActivity : ComponentActivity() {
@@ -77,6 +78,9 @@ class MainActivity : ComponentActivity() {
                                 viewModel.saveCurrentProject("Drawing ${System.currentTimeMillis() % 1000}", this@MainActivity)
                                 navController.navigate("gallery")
                             },
+                            onNavigateToPassportScreen = {
+                                navController.navigate("passport_photo")
+                            },
                             modifier = Modifier.fillMaxSize(),
                             themeMode = themeMode,
                             onThemeModeChange = { mode ->
@@ -89,6 +93,21 @@ class MainActivity : ComponentActivity() {
                         GalleryScreen(
                             viewModel = viewModel,
                             onNavigateToCanvas = {
+                                navController.popBackStack("canvas", inclusive = false)
+                            },
+                            onNavigateToPassportScreen = {
+                                navController.navigate("passport_photo")
+                            }
+                        )
+                    }
+                    composable("passport_photo") {
+                        PassportPhotoScreen(
+                            viewModel = viewModel,
+                            onNavigateBack = {
+                                navController.popBackStack()
+                            },
+                            onOpenInCanvas = { passportBitmap ->
+                                viewModel.createProjectWithBackgroundBitmap(this@MainActivity, passportBitmap)
                                 navController.popBackStack("canvas", inclusive = false)
                             }
                         )

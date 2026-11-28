@@ -17,7 +17,8 @@ Drawingo is a native Android drawing and animation app. Its direction is a calm,
 ### Projects, image input, and output
 
 - A projects gallery backed by a local Room database. Drawings with content are automatically saved as editable projects after changes settle and when the app leaves the foreground; the latest saved project opens on the next launch, and the canvas shows save status. **Save editable project** is also available in the canvas action menu. Projects store strokes, layer metadata, and an optional background image path.
-- Start a blank drawing or create a drawing with a photo selected from the gallery or captured through the system camera app.
+- Start a blank drawing, create a drawing with a reference photo, or convert any photo to a standard passport photo.
+- **Passport Photo Generator**: Automatically converts camera captures or gallery photos into standard passport photos. Supports two international standards: 2 × 2 inches (51 × 51 mm - US/India) and 35 × 45 mm (EU/UK/Schengen). Operates 100% on-device using ML Kit Subject Segmentation to remove photo backgrounds and replace them with solid white, while strictly enforcing a maximum file size limit of 2 MB per photo.
 - Save flattened previews as PNG or JPEG to device media storage. These image exports are not editable; reopen the saved project from the gallery to continue drawing with its layers and strokes.
 - MP4/time-lapse encoding utilities are present in source, but no current UI path to invoke them was found.
 

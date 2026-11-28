@@ -740,6 +740,20 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
         }
     }
 
+    fun createProjectWithBackgroundBitmap(context: Context, bitmap: Bitmap) {
+        viewModelScope.launch {
+            createNewProject()
+            val directory = File(context.filesDir, "backgrounds").apply { mkdirs() }
+            val file = File(directory, "bg_passport_${System.currentTimeMillis()}.jpg")
+            withContext(Dispatchers.IO) {
+                FileOutputStream(file).use { out ->
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
+                }
+            }
+            _backgroundImagePath.value = file.absolutePath
+        }
+    }
+
     // Undo and Redo Stacks (Global for now)
     private val _undoStack = MutableStateFlow<List<List<com.example.drawingo.model.DrawingLayer>>>(emptyList())
     private val _redoStack = MutableStateFlow<List<List<com.example.drawingo.model.DrawingLayer>>>(emptyList())
