@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import com.example.drawingo.ui.components.PassportPosingGuideDialog
 import com.example.drawingo.util.ImageUtils
+import com.example.drawingo.util.MultiFormatPassportResult
 import com.example.drawingo.util.PassportComplianceResult
 import androidx.compose.material.icons.automirrored.rounded.RotateRight
 import androidx.compose.material.icons.rounded.Refresh
@@ -152,6 +153,7 @@ fun PassportPhotoScreen(
     var lastCapturedBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
     var complianceResult by remember { mutableStateOf<PassportComplianceResult?>(null) }
+    var multiFormatResult by remember { mutableStateOf<MultiFormatPassportResult?>(null) }
     var showPosingGuideDialog by remember { mutableStateOf(false) }
     var processingJob by remember { mutableStateOf<Job?>(null) }
 
@@ -163,9 +165,8 @@ fun PassportPhotoScreen(
             val compliance = processor.evaluatePassportCompliance(inputBitmap)
             complianceResult = compliance
 
-            val result = processor.createPassportPhoto(
+            val result = processor.createAllPassportPhotoFormats(
                 inputBitmap = inputBitmap,
-                standard = selectedStandard,
                 removeBackground = removeBackground,
                 enhanceLighting = enhanceLighting,
                 refineHairAndEdges = refineHairAndEdges,
@@ -185,10 +186,20 @@ fun PassportPhotoScreen(
             )
 
             if (result.isSuccess) {
-                val passportBitmap = result.getOrThrow()
-                val bytes = withContext(Dispatchers.Default) {
-                    processor.compressToJpegUnderLimit(passportBitmap)
+                val multiRes = result.getOrThrow()
+                multiFormatResult = multiRes
+
+                val passportBitmap = when (selectedStandard) {
+                    PassportPhotoStandard.STANDARD_2X2 -> multiRes.photo2x2
+                    PassportPhotoStandard.STANDARD_35X45 -> multiRes.photo35x45
+                    PassportPhotoStandard.STANDARD_DIGITAL_630X810 -> multiRes.photoDigital
                 }
+                val bytes = when (selectedStandard) {
+                    PassportPhotoStandard.STANDARD_2X2 -> multiRes.bytes2x2
+                    PassportPhotoStandard.STANDARD_35X45 -> multiRes.bytes35x45
+                    PassportPhotoStandard.STANDARD_DIGITAL_630X810 -> multiRes.bytesDigital
+                }
+
                 val oldBitmap = resultBitmap
                 resultBitmap = passportBitmap
                 resultJpegBytes = bytes
@@ -224,9 +235,8 @@ fun PassportPhotoScreen(
                 val compliance = processor.evaluatePassportCompliance(inputBitmap)
                 complianceResult = compliance
 
-                val result = processor.createPassportPhoto(
+                val result = processor.createAllPassportPhotoFormats(
                     inputBitmap = inputBitmap,
-                    standard = selectedStandard,
                     removeBackground = removeBackground,
                     enhanceLighting = enhanceLighting,
                     refineHairAndEdges = refineHairAndEdges,
@@ -246,10 +256,20 @@ fun PassportPhotoScreen(
                 )
 
                 if (result.isSuccess) {
-                    val passportBitmap = result.getOrThrow()
-                    val bytes = withContext(Dispatchers.Default) {
-                        processor.compressToJpegUnderLimit(passportBitmap)
+                    val multiRes = result.getOrThrow()
+                    multiFormatResult = multiRes
+
+                    val passportBitmap = when (selectedStandard) {
+                        PassportPhotoStandard.STANDARD_2X2 -> multiRes.photo2x2
+                        PassportPhotoStandard.STANDARD_35X45 -> multiRes.photo35x45
+                        PassportPhotoStandard.STANDARD_DIGITAL_630X810 -> multiRes.photoDigital
                     }
+                    val bytes = when (selectedStandard) {
+                        PassportPhotoStandard.STANDARD_2X2 -> multiRes.bytes2x2
+                        PassportPhotoStandard.STANDARD_35X45 -> multiRes.bytes35x45
+                        PassportPhotoStandard.STANDARD_DIGITAL_630X810 -> multiRes.bytesDigital
+                    }
+
                     val oldBitmap = resultBitmap
                     resultBitmap = passportBitmap
                     resultJpegBytes = bytes
@@ -1047,19 +1067,22 @@ fun PassportPhotoScreen(
                 ) {
                     Button(
                         onClick = {
-                            val uri = processor.savePassportPhotoToGallery(
-                                context = context,
-                                jpegBytes = resultJpegBytes!!,
-                                fileName = "Passport_${selectedStandard.dimensionMmLabel.replace(" ", "_")}_${System.currentTimeMillis()}"
-                            )
-                            if (uri != null) {
-                                Toast.makeText(
-                                    context,
-                                    "Saved passport photo to device Pictures/Drawingo!",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            } else {
-                                Toast.makeText(context, "Failed to save photo.", Toast.LENGTH_SHORT).show()
+                            if (multiFormatResult != null) {
+                                val res = multiFormatResult!!
+                                val ts = System.currentTimeMillis()
+                                val uri1 = processor.savePassportPhotoToGallery(context, res.bytes2x2, "Passport_2x2_in_51x51mm_$ts")
+                                val uri2 = processor.savePassportPhotoToGallery(context, res.bytes35x45, "Passport_35x45_mm_$ts")
+                                val uri3 = processor.savePassportPhotoToGallery(context, res.bytesDigital, "Passport_Digital_630x810px_$ts")
+
+                                if (uri1 != null && uri2 != null && uri3 != null) {
+                                    Toast.makeText(
+                                        context,
+                                        "Saved all 3 passport formats (2x2 in, 35x45 mm, Digital 630x810 px) to Pictures/Drawingo!",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                } else {
+                                    Toast.makeText(context, "Saved passport photos to Pictures/Drawingo!", Toast.LENGTH_SHORT).show()
+                                }
                             }
                         },
                         modifier = Modifier
@@ -1073,7 +1096,7 @@ fun PassportPhotoScreen(
                     ) {
                         Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Save to Device", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Save All 3 Formats to Device", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
 
                     OutlinedButton(

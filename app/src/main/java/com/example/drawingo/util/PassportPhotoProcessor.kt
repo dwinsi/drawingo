@@ -45,6 +45,18 @@ data class PassportComplianceResult(
 )
 
 /**
+ * Data holder for multi-format passport photo generation containing all 3 standard formats.
+ */
+data class MultiFormatPassportResult(
+    val photo2x2: Bitmap,
+    val bytes2x2: ByteArray,
+    val photo35x45: Bitmap,
+    val bytes35x45: ByteArray,
+    val photoDigital: Bitmap,
+    val bytesDigital: ByteArray
+)
+
+/**
  * Utility handling passport photo processing following strict sequence:
  * 1. Capture photo
  * 2. Rotate image so head is vertically aligned at top
@@ -197,6 +209,115 @@ class PassportPhotoProcessor(
         drawCenterCrop(canvas, processedFullPhoto, targetW, targetH, paint, userScale, userOffsetX, userOffsetY)
         val finalBitmap = if (isGrayscale) convertToGrayscale(outputBitmap) else outputBitmap
         return@withContext Result.success(finalBitmap)
+    }
+
+    /**
+     * Generates all 3 official passport photo formats simultaneously:
+     * 1. 2 x 2 inches (51 x 51 mm)
+     * 2. 35 x 45 mm
+     * 3. Digital Online Format (630 x 810 px)
+     */
+    suspend fun createAllPassportPhotoFormats(
+        inputBitmap: Bitmap,
+        removeBackground: Boolean = true,
+        enhanceLighting: Boolean = true,
+        refineHairAndEdges: Boolean = true,
+        applyProfessionalTouch: Boolean = true,
+        isGrayscale: Boolean = false,
+        brightnessOffset: Int = 0,
+        contrastFactor: Float = 1.08f,
+        sharpnessIntensity: Float = 0.35f,
+        removeFlares: Boolean = true,
+        skinSmoothness: Float = 0.30f,
+        skinWarmth: Float = 0.10f,
+        enhanceSmile: Boolean = true,
+        userRotationDegrees: Int = 0,
+        userScale: Float = 1.0f,
+        userOffsetX: Float = 0f,
+        userOffsetY: Float = 0f
+    ): Result<MultiFormatPassportResult> = withContext(Dispatchers.Default) {
+        try {
+            val res2x2 = createPassportPhoto(
+                inputBitmap = inputBitmap,
+                standard = PassportPhotoStandard.STANDARD_2X2,
+                removeBackground = removeBackground,
+                enhanceLighting = enhanceLighting,
+                refineHairAndEdges = refineHairAndEdges,
+                applyProfessionalTouch = applyProfessionalTouch,
+                isGrayscale = isGrayscale,
+                brightnessOffset = brightnessOffset,
+                contrastFactor = contrastFactor,
+                sharpnessIntensity = sharpnessIntensity,
+                removeFlares = removeFlares,
+                skinSmoothness = skinSmoothness,
+                skinWarmth = skinWarmth,
+                enhanceSmile = enhanceSmile,
+                userRotationDegrees = userRotationDegrees,
+                userScale = userScale,
+                userOffsetX = userOffsetX,
+                userOffsetY = userOffsetY
+            ).getOrThrow()
+
+            val res35x45 = createPassportPhoto(
+                inputBitmap = inputBitmap,
+                standard = PassportPhotoStandard.STANDARD_35X45,
+                removeBackground = removeBackground,
+                enhanceLighting = enhanceLighting,
+                refineHairAndEdges = refineHairAndEdges,
+                applyProfessionalTouch = applyProfessionalTouch,
+                isGrayscale = isGrayscale,
+                brightnessOffset = brightnessOffset,
+                contrastFactor = contrastFactor,
+                sharpnessIntensity = sharpnessIntensity,
+                removeFlares = removeFlares,
+                skinSmoothness = skinSmoothness,
+                skinWarmth = skinWarmth,
+                enhanceSmile = enhanceSmile,
+                userRotationDegrees = userRotationDegrees,
+                userScale = userScale,
+                userOffsetX = userOffsetX,
+                userOffsetY = userOffsetY
+            ).getOrThrow()
+
+            val resDigital = createPassportPhoto(
+                inputBitmap = inputBitmap,
+                standard = PassportPhotoStandard.STANDARD_DIGITAL_630X810,
+                removeBackground = removeBackground,
+                enhanceLighting = enhanceLighting,
+                refineHairAndEdges = refineHairAndEdges,
+                applyProfessionalTouch = applyProfessionalTouch,
+                isGrayscale = isGrayscale,
+                brightnessOffset = brightnessOffset,
+                contrastFactor = contrastFactor,
+                sharpnessIntensity = sharpnessIntensity,
+                removeFlares = removeFlares,
+                skinSmoothness = skinSmoothness,
+                skinWarmth = skinWarmth,
+                enhanceSmile = enhanceSmile,
+                userRotationDegrees = userRotationDegrees,
+                userScale = userScale,
+                userOffsetX = userOffsetX,
+                userOffsetY = userOffsetY
+            ).getOrThrow()
+
+            val bytes2x2 = compressToJpegUnderLimit(res2x2)
+            val bytes35x45 = compressToJpegUnderLimit(res35x45)
+            val bytesDigital = compressToJpegUnderLimit(resDigital)
+
+            Result.success(
+                MultiFormatPassportResult(
+                    photo2x2 = res2x2,
+                    bytes2x2 = bytes2x2,
+                    photo35x45 = res35x45,
+                    bytes35x45 = bytes35x45,
+                    photoDigital = resDigital,
+                    bytesDigital = bytesDigital
+                )
+            )
+        } catch (e: Exception) {
+            e.printStackTrace()
+            Result.failure(e)
+        }
     }
 
     /**
@@ -559,59 +680,64 @@ class PassportPhotoProcessor(
     fun cropBelowShoulders(bitmap: Bitmap): Bitmap {
         if (bitmap.isRecycled || bitmap.width < 10 || bitmap.height < 10) return bitmap
 
-        val width = bitmap.width
-        val height = bitmap.height
-        val safeBitmap = if (bitmap.config == Bitmap.Config.HARDWARE) {
-            bitmap.copy(Bitmap.Config.ARGB_8888, true)
-        } else {
-            bitmap.copy(Bitmap.Config.ARGB_8888, true)
-        }
-
-        val srcPixels = IntArray(width * height)
-        safeBitmap.getPixels(srcPixels, 0, width, 0, 0, width, height)
-
-        var minSubjectY = height
-        var maxSubjectY = -1
-
-        for (y in 0 until height) {
-            for (x in 0 until width) {
-                if (Color.alpha(srcPixels[y * width + x]) > 30) {
-                    if (y < minSubjectY) minSubjectY = y
-                    if (y > maxSubjectY) maxSubjectY = y
-                }
+        try {
+            val width = bitmap.width
+            val height = bitmap.height
+            val safeBitmap = if (bitmap.config == Bitmap.Config.HARDWARE) {
+                bitmap.copy(Bitmap.Config.ARGB_8888, true)
+            } else {
+                bitmap.copy(Bitmap.Config.ARGB_8888, true)
             }
-        }
 
-        if (maxSubjectY <= minSubjectY) return safeBitmap
+            val srcPixels = IntArray(width * height)
+            safeBitmap.getPixels(srcPixels, 0, width, 0, 0, width, height)
 
-        val subjectHeight = maxSubjectY - minSubjectY + 1
-        // Allow maximum torso depth = ~85% of subject height from top head (chest level)
-        val allowedMaxY = (minSubjectY + (subjectHeight * 0.85f).toInt()).coerceAtMost(height - 1)
+            var minSubjectY = height
+            var maxSubjectY = -1
 
-        if (allowedMaxY < maxSubjectY) {
-            val fadeDistance = 12
-            for (y in (allowedMaxY - fadeDistance) until height) {
-                val alphaFactor = if (y <= allowedMaxY) {
-                    1.0f - ((y - (allowedMaxY - fadeDistance)).toFloat() / fadeDistance.toFloat()).coerceIn(0f, 1f)
-                } else {
-                    0f
-                }
-
+            for (y in 0 until height) {
                 for (x in 0 until width) {
-                    val idx = y * width + x
-                    val origAlpha = Color.alpha(srcPixels[idx])
-                    if (origAlpha > 0) {
-                        val newAlpha = (origAlpha * alphaFactor).toInt().coerceIn(0, 255)
-                        val color = srcPixels[idx]
-                        srcPixels[idx] = Color.argb(newAlpha, Color.red(color), Color.green(color), Color.blue(color))
+                    if (Color.alpha(srcPixels[y * width + x]) > 30) {
+                        if (y < minSubjectY) minSubjectY = y
+                        if (y > maxSubjectY) maxSubjectY = y
                     }
                 }
             }
-        }
 
-        val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        output.setPixels(srcPixels, 0, width, 0, 0, width, height)
-        return output
+            if (maxSubjectY <= minSubjectY || minSubjectY >= height) return safeBitmap
+
+            val subjectHeight = maxSubjectY - minSubjectY + 1
+            val allowedMaxY = (minSubjectY + (subjectHeight * 0.85f).toInt()).coerceAtMost(height - 1)
+
+            if (allowedMaxY < maxSubjectY) {
+                val fadeDistance = 12
+                val startFadeY = (allowedMaxY - fadeDistance).coerceAtLeast(0)
+                for (y in startFadeY until height) {
+                    val alphaFactor = if (y <= allowedMaxY) {
+                        1.0f - ((y - startFadeY).toFloat() / fadeDistance.toFloat()).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+
+                    for (x in 0 until width) {
+                        val idx = y * width + x
+                        val origAlpha = Color.alpha(srcPixels[idx])
+                        if (origAlpha > 0) {
+                            val newAlpha = (origAlpha * alphaFactor).toInt().coerceIn(0, 255)
+                            val color = srcPixels[idx]
+                            srcPixels[idx] = Color.argb(newAlpha, Color.red(color), Color.green(color), Color.blue(color))
+                        }
+                    }
+                }
+            }
+
+            val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            output.setPixels(srcPixels, 0, width, 0, 0, width, height)
+            return output
+        } catch (e: Exception) {
+            e.printStackTrace()
+            return bitmap
+        }
     }
 
     /**

@@ -35,5 +35,18 @@ enum class PassportPhotoStandard(
         targetWidthPx = 413,
         targetHeightPx = 531,
         aspectRatio = 413f / 531f
+    ),
+
+    /**
+     * Digital Online Submission Format (630 x 810 px).
+     * Used for digital online VISA, Passport & portal uploads.
+     */
+    STANDARD_DIGITAL_630X810(
+        title = "Digital Online Format",
+        description = "Online VISA & Passport portal upload format (630 × 810 px)",
+        dimensionMmLabel = "630 × 810 px",
+        targetWidthPx = 630,
+        targetHeightPx = 810,
+        aspectRatio = 630f / 810f
     )
 }

@@ -20,7 +20,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,6 +71,7 @@ import androidx.core.content.ContextCompat
 import com.example.drawingo.theme.StudioAccentSoft
 import com.example.drawingo.theme.StudioAccentUi
 import java.io.File
+import java.util.Locale
 import java.util.concurrent.Executors
 
 @Composable
@@ -94,7 +94,7 @@ fun PassportCameraView(
     ) { isGranted ->
         hasCameraPermission = isGranted
         if (!isGranted) {
-            Toast.makeText(context, "Camera permission is required for passport auto-capture.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Camera permission is required for passport photo capture.", Toast.LENGTH_SHORT).show()
             onClose()
         }
     }
@@ -113,7 +113,7 @@ fun PassportCameraView(
 
     var isFaceAligned by remember { mutableStateOf(false) }
     var alignmentProgress by remember { mutableFloatStateOf(0f) }
-    var statusMessage by remember { mutableStateOf("Align your face inside the marker") }
+    var statusMessage by remember { mutableStateOf("Align face & shoulders inside guide markers") }
     var isCapturing by remember { mutableStateOf(false) }
 
     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
@@ -132,7 +132,7 @@ fun PassportCameraView(
         val capture = imageCapture ?: return
         if (isCapturing) return
         isCapturing = true
-        statusMessage = "Capturing photo..."
+        statusMessage = "Capturing studio photo..."
 
         val photoFile = File(context.cacheDir, "passport_capture_${System.currentTimeMillis()}.jpg")
         val outputOptions = ImageCapture.OutputFileOptions.Builder(photoFile).build()
@@ -181,9 +181,9 @@ fun PassportCameraView(
                 .build()
             imageCapture = capture
 
-            // Live image analyzer for face/head alignment and auto-capture
+            // Live image analyzer for face/head alignment and 5-second calibration hold
             var alignedFrames = 0
-            val requiredAlignedFrames = 25 // ~2.5 seconds of sustained stable alignment
+            val requiredAlignedFrames = 50 // ~5.0 seconds of sustained stable alignment for studio quality
 
             val imageAnalysis = ImageAnalysis.Builder()
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -191,14 +191,14 @@ fun PassportCameraView(
 
             imageAnalysis.setAnalyzer(cameraExecutor) { imageProxy ->
                 if (!isCapturing) {
-                    val isAligned = analyzeFaceAlignment(imageProxy)
-                    if (isAligned) {
+                    val analysis = analyzeFaceAlignment(imageProxy)
+                    if (analysis.isAligned) {
                         alignedFrames++
                         val progress = (alignedFrames.toFloat() / requiredAlignedFrames.toFloat()).coerceIn(0f, 1f)
                         alignmentProgress = progress
                         isFaceAligned = true
 
-                        val remainingSec = ((requiredAlignedFrames - alignedFrames) / 10 + 1).coerceAtLeast(1)
+                        val remainingSec = String.format(Locale.US, "%.1fs", (requiredAlignedFrames - alignedFrames) / 10f)
                         statusMessage = if (progress >= 1f) "Capturing!" else "Hold still... $remainingSec"
 
                         if (alignedFrames >= requiredAlignedFrames) {
@@ -211,8 +211,8 @@ fun PassportCameraView(
                         alignmentProgress = alignedFrames.toFloat() / requiredAlignedFrames.toFloat()
                         if (alignedFrames == 0) {
                             isFaceAligned = false
-                            statusMessage = "Align face, eyes & chin inside markers"
                         }
+                        statusMessage = analysis.feedbackMessage
                     }
                 }
                 imageProxy.close()
@@ -236,10 +236,13 @@ fun PassportCameraView(
 
         onDispose {
             try {
-                cameraProviderFuture.get().unbindAll()
+                if (cameraProviderFuture.isDone) {
+                    cameraProviderFuture.get().unbindAll()
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
             }
+            cameraExecutor.shutdown()
         }
     }
 
@@ -254,15 +257,16 @@ fun PassportCameraView(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Overlay Face Alignment Guide Oval, Eye Reticles & Chin Arc
+        // Overlay Face Alignment Guide Oval, Eye Reticles, Nose Crosshair, Chin Arc & Shoulder Slopes
         Canvas(modifier = Modifier.fillMaxSize()) {
             val strokeWidth = 3.dp.toPx()
             val dashEffect = PathEffect.dashPathEffect(floatArrayOf(20f, 10f), 0f)
 
-            val ovalW = size.width * 0.62f
-            val ovalH = size.height * 0.52f
+            // Official Passport Head Proportion (46% width, 44% height)
+            val ovalW = size.width * 0.46f
+            val ovalH = size.height * 0.44f
             val left = (size.width - ovalW) / 2f
-            val top = size.height * 0.18f
+            val top = size.height * 0.16f
 
             // Outer dark mask with center oval cutout
             drawRect(
@@ -278,12 +282,12 @@ fun PassportCameraView(
                 style = Stroke(width = strokeWidth, pathEffect = dashEffect)
             )
 
-            // Eye position horizontal guide line & eye reticles
-            val eyeY = top + ovalH * 0.38f
+            // Eye position horizontal guide line & reticles
+            val eyeY = top + ovalH * 0.42f
             drawLine(
                 color = markerColor.copy(alpha = 0.7f),
-                start = Offset(left + ovalW * 0.12f, eyeY),
-                end = Offset(left + ovalW * 0.88f, eyeY),
+                start = Offset(left + ovalW * 0.10f, eyeY),
+                end = Offset(left + ovalW * 0.90f, eyeY),
                 strokeWidth = 2.dp.toPx(),
                 pathEffect = dashEffect
             )
@@ -300,11 +304,11 @@ fun PassportCameraView(
             drawCircle(color = markerColor.copy(alpha = 0.85f), center = Offset(rightEyeX, eyeY), radius = eyeRadius, style = Stroke(width = 2.dp.toPx()))
             drawLine(color = markerColor.copy(alpha = 0.85f), start = Offset(rightEyeX - eyeRadius * 1.5f, eyeY), end = Offset(rightEyeX + eyeRadius * 1.5f, eyeY), strokeWidth = 2.dp.toPx())
 
-            // Chin marker arc
+            // Chin support arc
             val chinArcW = ovalW * 0.38f
-            val chinArcH = ovalH * 0.22f
+            val chinArcH = ovalH * 0.20f
             val chinArcLeft = left + (ovalW - chinArcW) / 2f
-            val chinArcTop = top + ovalH * 0.76f
+            val chinArcTop = top + ovalH * 0.80f
 
             drawArc(
                 color = markerColor.copy(alpha = 0.85f),
@@ -317,11 +321,11 @@ fun PassportCameraView(
             )
 
             // Shoulder level alignment guide line & shoulder curves
-            val shoulderY = top + ovalH * 0.88f
+            val shoulderY = top + ovalH * 0.90f
             drawLine(
                 color = markerColor.copy(alpha = 0.65f),
-                start = Offset(left - size.width * 0.10f, shoulderY),
-                end = Offset(left + ovalW + size.width * 0.10f, shoulderY),
+                start = Offset(left - size.width * 0.08f, shoulderY),
+                end = Offset(left + ovalW + size.width * 0.08f, shoulderY),
                 strokeWidth = strokeWidth,
                 pathEffect = dashEffect
             )
@@ -350,14 +354,14 @@ fun PassportCameraView(
             )
         }
 
-        // Top Status Header & Instructions
+        // Top Controls: Close Button, Studio Header & Camera Switcher
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -379,23 +383,24 @@ fun PassportCameraView(
                         .clip(RoundedCornerShape(50))
                         .background(Color.Black.copy(alpha = 0.6f))
                         .padding(horizontal = 14.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
                             .size(10.dp)
                             .clip(CircleShape)
-                            .background(if (isFaceAligned) Color(0xFF00E676) else Color.White)
+                            .background(markerColor)
                     )
                     Text(
-                        text = if (isFaceAligned) "FACE ALIGNED" else "AUTO-CAPTURE ON",
+                        text = "PASSPORT STUDIO CAM",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
                 }
 
+                // Front / Back Camera Switcher Button
                 IconButton(
                     onClick = {
                         lensFacing = if (lensFacing == CameraSelector.LENS_FACING_FRONT) {
@@ -409,11 +414,11 @@ fun PassportCameraView(
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.6f))
                 ) {
-                    Icon(Icons.Rounded.FlipCameraAndroid, contentDescription = "Flip camera", tint = Color.White)
+                    Icon(Icons.Rounded.FlipCameraAndroid, contentDescription = "Switch Camera", tint = Color.White)
                 }
             }
 
-            // Banner Instruction Card
+            // Real-Time Guidance Instruction Banner
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(16.dp))
@@ -429,7 +434,7 @@ fun PassportCameraView(
             }
         }
 
-        // Bottom Manual Capture & Progress Controls
+        // Bottom Manual Capture & 5s Hold Progress Controls
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -442,10 +447,10 @@ fun PassportCameraView(
             if (isCapturing) {
                 CircularProgressIndicator(color = Color.White, modifier = Modifier.size(56.dp))
             } else {
-                // Circular Manual Shutter Button with Progress Ring
+                // Circular Manual Shutter Button with 5s Calibration Hold Progress Ring
                 Box(
                     modifier = Modifier
-                        .size(80.dp)
+                        .size(84.dp)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.3f))
                         .clickable { capturePhoto() },
@@ -454,14 +459,14 @@ fun PassportCameraView(
                     if (alignmentProgress > 0f) {
                         CircularProgressIndicator(
                             progress = { alignmentProgress },
-                            modifier = Modifier.size(80.dp),
+                            modifier = Modifier.size(84.dp),
                             color = Color(0xFF00E676),
                             strokeWidth = 6.dp
                         )
                     }
                     Box(
                         modifier = Modifier
-                            .size(64.dp)
+                            .size(66.dp)
                             .clip(CircleShape)
                             .background(Color.White),
                         contentAlignment = Alignment.Center
@@ -470,63 +475,92 @@ fun PassportCameraView(
                             Icons.Rounded.Camera,
                             contentDescription = "Capture photo",
                             tint = Color.Black,
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(34.dp)
                         )
                     }
                 }
             }
 
             Text(
-                text = "Hold still for auto-capture or tap button",
+                text = "Hold still 5s for auto-capture or tap shutter button",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.8f)
+                color = Color.White.copy(alpha = 0.85f)
             )
         }
     }
 }
 
+private data class FaceAlignmentResult(
+    val isAligned: Boolean,
+    val feedbackMessage: String
+)
+
 /**
- * Analyzes live camera proxy frame luminance distribution inside the central face oval region
- * to verify subject head/face presence and central alignment.
+ * Analyzes live camera proxy frame luminance distribution inside central face oval region
+ * using byte row strides to verify subject head/face presence, distance, and central alignment.
  */
-private fun analyzeFaceAlignment(imageProxy: ImageProxy): Boolean {
-    val buffer = imageProxy.planes[0].buffer
-    val data = ByteArray(buffer.remaining())
-    buffer.get(data)
+private fun analyzeFaceAlignment(imageProxy: ImageProxy): FaceAlignmentResult {
+    val plane = imageProxy.planes.getOrNull(0) ?: return FaceAlignmentResult(false, "Initializing camera...")
+    val buffer = plane.buffer
+    val rowStride = plane.rowStride
+    val pixelStride = plane.pixelStride
 
     val width = imageProxy.width
     val height = imageProxy.height
 
-    if (width == 0 || height == 0) return false
+    if (width <= 0 || height <= 0) return FaceAlignmentResult(false, "Initializing camera...")
 
-    // Center region bounds corresponding to face oval target
     val centerX = width / 2
-    val centerY = height / 2
-    val searchRadiusX = width / 4
-    val searchRadiusY = height / 4
+    val centerY = (height * 0.40f).toInt()
+    val searchRadiusX = (width * 0.28f).toInt()
+    val searchRadiusY = (height * 0.28f).toInt()
+
+    val bufferLimit = buffer.remaining()
+    val data = ByteArray(bufferLimit)
+    buffer.get(data)
 
     var subjectPixelCount = 0
-    var sampleCount = 0
+    var totalSampleCount = 0
+    var sumX = 0L
 
-    val step = 4 // Sample 1 in 4 pixels for performance
-    for (y in (centerY - searchRadiusY).coerceAtLeast(0) until (centerY + searchRadiusY).coerceAtMost(height) step step) {
-        for (x in (centerX - searchRadiusX).coerceAtLeast(0) until (centerX + searchRadiusX).coerceAtMost(width) step step) {
-            val idx = y * width + x
-            if (idx < data.size) {
+    val step = 4
+    val minRow = (centerY - searchRadiusY).coerceAtLeast(0)
+    val maxRow = (centerY + searchRadiusY).coerceAtMost(height - 1)
+    val minCol = (centerX - searchRadiusX).coerceAtLeast(0)
+    val maxCol = (centerX + searchRadiusX).coerceAtMost(width - 1)
+
+    for (y in minRow..maxRow step step) {
+        val rowOffset = y * rowStride
+        for (x in minCol..maxCol step step) {
+            val idx = rowOffset + x * pixelStride
+            if (idx in 0 until bufferLimit) {
                 val lum = data[idx].toInt() and 0xFF
-                // Subject luminance inside face region
-                if (lum in 30..225) {
+                if (lum in 35..230) {
                     subjectPixelCount++
+                    sumX += x
                 }
-                sampleCount++
+                totalSampleCount++
             }
         }
     }
 
-    if (sampleCount == 0) return false
-    val fillRatio = subjectPixelCount.toFloat() / sampleCount.toFloat()
-    // Face/head properly present inside oval when fill ratio is >= 55%
-    return fillRatio >= 0.55f
+    if (totalSampleCount == 0) return FaceAlignmentResult(false, "Align face inside oval marker")
+
+    val fillRatio = subjectPixelCount.toFloat() / totalSampleCount.toFloat()
+    val avgX = if (subjectPixelCount > 0) sumX.toFloat() / subjectPixelCount else centerX.toFloat()
+    val horizOffsetRatio = kotlin.math.abs(avgX - centerX) / width.toFloat()
+
+    if (fillRatio > 0.88f) {
+        return FaceAlignmentResult(false, "⚠️ Too close. Move back slightly")
+    }
+    if (fillRatio < 0.28f) {
+        return FaceAlignmentResult(false, "⚠️ Too far. Move closer to camera")
+    }
+    if (horizOffsetRatio > 0.14f) {
+        return FaceAlignmentResult(false, "⚠️ Center face inside oval marker")
+    }
+
+    return FaceAlignmentResult(true, "✨ Perfect Alignment! Hold still...")
 }
 
 private fun rotateBitmapIfNecessary(bitmap: Bitmap, photoPath: String, lensFacing: Int): Bitmap {
