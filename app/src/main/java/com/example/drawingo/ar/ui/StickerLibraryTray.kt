@@ -25,8 +25,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -77,28 +80,31 @@ fun StickerLibraryTray(
 
             // Saved Cutout Sticker Cards
             savedObjects.forEach { entity ->
-                val bitmap = remember(entity.cutoutImagePath) {
-                    try {
-                        val file = File(entity.cutoutImagePath)
-                        if (file.exists()) {
-                            BitmapFactory.decodeFile(file.absolutePath)
-                        } else null
-                    } catch (e: Exception) {
-                        null
+                val bitmap by produceState<Bitmap?>(initialValue = null, key1 = entity.cutoutImagePath) {
+                    value = withContext(Dispatchers.IO) {
+                        try {
+                            val file = File(entity.cutoutImagePath)
+                            if (file.exists()) {
+                                BitmapFactory.decodeFile(file.absolutePath)
+                            } else null
+                        } catch (_: Exception) {
+                            null
+                        }
                     }
                 }
 
-                if (bitmap != null) {
+                val loadedBitmap = bitmap
+                if (loadedBitmap != null) {
                     Box(
                         modifier = Modifier
                             .size(64.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(Color(0xFF333333))
                             .border(1.dp, Color.LightGray, RoundedCornerShape(16.dp))
-                            .clickable { onStickerSelected(bitmap) }
+                            .clickable { onStickerSelected(loadedBitmap) }
                     ) {
                         Image(
-                            bitmap = bitmap.asImageBitmap(),
+                            bitmap = loadedBitmap.asImageBitmap(),
                             contentDescription = "Sticker",
                             contentScale = ContentScale.Fit,
                             modifier = Modifier

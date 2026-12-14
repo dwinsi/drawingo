@@ -1,51 +1,38 @@
 # Drawingo app overview
 
-Drawingo is a native Android drawing and animation app. Its direction is a calm, universal creative tool with private local storage and on-device drawing effects.
+Drawingo is a native Android drawing, animation, and local creative studio app. Its direction is a calm, universal tool for all ages with a Pure White ("Porcelain Gloss") interface, private local storage, and on-device creative processing.
 
 ## Current user-facing features
 
 ### Drawing canvas
+- Freehand drawing with **Pen**, **Brush**, **Watercolor**, **Crayon**, **Spray**, **Flood Fill**, **Eraser**, **Text**, and **Lasso Select** tools.
+- Dedicated local renderers for Watercolor (wet edges, granulation, pigment blooms), Crayon (canvas-anchored wax/paper grain), and Spray (GPU-batched droplets), plus pressure-sensitive smooth curves for Pen/Brush.
+- Pure White (`#FFFFFF`) default studio theme with tactile glossy porcelain & jewel controls (`Light`, `System`, and `Dark` modes persisted locally) and independent canvas paper styles (**Plain white**, **Square grid**, **Lined paper**, **Kraft paper**).
+- Minimal 2-cluster floating top HUD (`Gallery / Undo / Redo` + live save status; `Layers / Animate / More`) that gently fades while actively drawing, plus **Focus mode** and a draggable **Recent tools** edge caddy (configurable left/right).
+- Upgraded 2-state bottom **Studio Tool Dock**: collapsed keeps the active tool, 6 glossy color orbs, and 1-tap quick Eraser visible; expanded reveals all 9 tools with true-on-white live previews, the full 32-color hue-organized palette, custom RGB/HEX Color Mixer, continuous size sliders, and quick `S / M / L` size presets.
+- Multi-layer management (add, select, toggle visibility, opacity slider, delete), 4-mode **Symmetry** drawing (`Off`, `Horizontal`, `Vertical`, `4-way`), 2-finger pan/pinch-zoom (`0.5×–5×`), 30-step Undo/Redo, and optional **Sound effects** toggle.
 
-- Freehand drawing with pen, brush, watercolor, crayon, fill for closed loops, eraser, lasso selection, and text tools.
-- Watercolor uses soft translucent washes and pigment blooms; crayon uses a textured wax stroke. Live material samples in the expanded tool dock show how each tool draws.
-- A hue-organized color palette, custom color mixing with direct hex entry, and separate continuous stroke and eraser size sliders with live previews.
-- A bottom tool dock keeps drawing tools (pen, brush, watercolor, crayon, spray, fill, eraser, select) permanently visible. Pulling up the drawer reveals the full color palette swatches, stroke/eraser size sliders, and color mixer.
-- A vertical side feature rail on the screen edge gives 1-tap access to ✨ Magic Motion, 🎬 Movie Anim, 📄 Paper style, 🪞 Magic Mirror (symmetry), 📚 Layers, and 👁️ Focus mode.
-- Optional locally rendered kid-friendly Magic Motion effects (Dancing, Swimming, Sparkling, Twirling, Bouncing, Rainbow) and multi-frame flipbook animation / stroke replay are organized in dedicated 1-tap docks.
-- Stroke replay, motion effects, and flipbook playback run locally. The app does not currently use an AI model to recognize or animate a subject.
+### Local animation suite
+- Mutually exclusive bottom **Animation Dock** with 3 clean tabs:
+  - **Flipbook:** Multi-frame timeline across layers (add, duplicate, delete frames), onion skinning, and looping playback (`1–24 fps`).
+  - **Replay:** Sequential stroke replay with play/pause, scrubber, and restart.
+  - **Motion:** 6 stackable local stroke effects (**Dance**, **Swim**, **Sparkle**, **Twirl**, **Bounce**, **Rainbow**) that animate the full drawing or a lasso selection.
 
-### Projects, image input, and output
+### Photo Cutout Studio & Passport Photo Studio
+- **Photo Cutout Studio** (dedicated route accessible from Gallery and Canvas): Capture or import a photo, isolate objects on-device via **Auto cutout** (ML Kit Subject Segmentation) or **Trace manually** (hybrid smart lasso with cosine edge feathering), doodle over the cutout with optional light blending (**Blend light**) and live motion preview (`Off`, `Bounce`, `Swim`, `Twirl`, `Float`), manage a local **Saved cutouts** tray, or open cutouts directly in the Drawing Canvas.
+- **Passport Photo Studio** (dedicated route accessible from Gallery and Canvas): Guided live CameraX capture with transparent oval/eye/shoulder alignment overlay and 5-second auto-capture hold (or gallery import). Uses single-pass on-device ML Kit background replacement to generate all 3 official formats simultaneously — **2 × 2 in (`51 × 51 mm`)**, **35 × 45 mm**, and **Digital (`630 × 810 px`)** — under a strict **2 MB** JPEG limit, with 3 clean adjustment tabs (`Size & BG`, `Lighting`, `Details`), Auto-enhance, framing guidance, posing guide, batch save to `Pictures/Drawingo`, and **Open in canvas**.
 
-- A projects gallery backed by a local Room database. Drawings with content are automatically saved as editable projects after changes settle and when the app leaves the foreground; the latest saved project opens on the next launch, and the canvas shows save status. **Save editable project** is also available in the canvas action menu. Projects store strokes, layer metadata, and an optional background image path.
-- Start a blank drawing, create a drawing with a reference photo, or convert any photo to a standard passport photo.
-- **Passport Photo Generator**: Automatically converts camera captures or gallery photos into standard passport photos. Supports two international standards: 2 × 2 inches (51 × 51 mm - US/India) and 35 × 45 mm (EU/UK/Schengen). Operates 100% on-device using ML Kit Subject Segmentation to remove photo backgrounds and replace them with solid white, while strictly enforcing a maximum file size limit of 2 MB per photo.
-- Save flattened previews as PNG or JPEG to device media storage. These image exports are not editable; reopen the saved project from the gallery to continue drawing with its layers and strokes.
-- MP4/time-lapse encoding utilities are present in source, but no current UI path to invoke them was found.
-
-### Other controls
-
-- Sound effects through Android `SoundPool`.
-- A compact canvas action bar with gallery navigation, undo/redo, clear, focus mode, layers, symmetry, animation controls, paper style, and export actions.
+### Projects gallery & export
+- Pure White Projects Gallery backed by a local Room database (`v7`, non-destructive migrations with cascading foreign keys and R8-safe `@SerializedName` stroke serialization).
+- Quick-Create glossy action strip (**New canvas**, **From photo**, **Cutout Studio**, **Passport Studio**), auto-save (`750 ms` debounce + immediate save on `onStop`), auto-restore of the latest project on launch, and per-project **Rename** & **Delete** (with local file cleanup).
+- Async off-main-thread flattened **PNG** and **JPEG** export to `Pictures/Drawingo` with Toast confirmation and live/export fill-hole parity (`EVEN_ODD`).
 
 ## Data and privacy status
-
-- Projects, imported background images, and generated project thumbnails are stored locally by the app. Exported images are written to the device media library only when requested.
-- The Android manifest does not request Internet permission. Cloud-generation controls, the Android network client, and payload logging have been removed from the app source.
-- The gallery uses the system camera and photo picker intents. There is no in-app voice recording or transcription implementation found.
-
-The old backend source and its deployment workflow have also been removed from this repository. This does not delete or disable any already deployed Google Cloud resources; only an authorized cloud project owner can verify or remove those resources.
+- 100% local-first: `AndroidManifest.xml` declares no `INTERNET` permission, `allowBackup="false"`, and `usesCleartextTraffic="false"`. No accounts, analytics, ads, or cloud uploads.
+- Optional `CAMERA` permission is used strictly on-device for the guided Passport Camera and Photo Cutout live preview; on-device ML Kit Subject Segmentation is provisioned via Google Play Services.
+- See [privacy-policy.md](privacy-policy.md) for the aligned user disclosure.
 
 ## Technical overview
-
-- Kotlin, Jetpack Compose, and Material 3 Android application.
-- MVVM-style state management with Kotlin Flows.
-- Room persistence for projects, layers, and strokes.
-- `MainActivity` currently launches directly into the canvas; the gallery is reached from the canvas controls.
-- Current build settings are defined in `app/build.gradle.kts`, `gradle/libs.versions.toml`, and the Gradle wrapper. Check those files for exact versions rather than copying version numbers into documentation.
-
-## Related documents
-
-- [Shared AI coworker guide](AI_COWORKER_GUIDE.md)
-- [Privacy policy](privacy-policy.md)
-- [Legacy infrastructure cleanup note](infrastructure-and-accounts.md)
-- [Feature backlog](Drawingo%20Feature%20Plan.md)
+- Kotlin, Jetpack Compose, Material 3, Navigation Compose, Room, CameraX, and unbundled ML Kit Subject Segmentation.
+- Design system tokens and reusable glossy components live in `app/src/main/java/com/example/drawingo/theme/` and `app/src/main/java/com/example/drawingo/designsystem/components/glossy/`.
+- Related docs: [AI_COWORKER_GUIDE.md](AI_COWORKER_GUIDE.md), [privacy-policy.md](privacy-policy.md), [Drawingo Feature Plan.md](Drawingo%20Feature%20Plan.md).

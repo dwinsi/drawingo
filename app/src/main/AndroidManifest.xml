@@ -3,12 +3,9 @@
 
     <uses-permission android:name="android.permission.CAMERA" />
 
-    <!-- Camera hardware features for AR (Optional) -->
+    <!-- Camera hardware feature for Passport & Photo Cutout studios (Optional) -->
     <uses-feature
         android:name="android.hardware.camera"
-        android:required="false" />
-    <uses-feature
-        android:name="android.hardware.camera.ar"
         android:required="false" />
 
     <application
@@ -41,11 +38,6 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/provider_paths" />
         </provider>
-
-        <!-- Optional ARCore feature declaration -->
-        <meta-data
-            android:name="com.google.ar.core"
-            android:value="optional" />
 
         <!-- Unbundled ML Kit Subject Segmentation Model download on demand -->
         <meta-data

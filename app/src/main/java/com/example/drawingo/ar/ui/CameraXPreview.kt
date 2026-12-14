@@ -46,7 +46,9 @@ fun CameraXPreview(
 
         onDispose {
             try {
-                cameraProviderFuture.get().unbindAll()
+                if (cameraProviderFuture.isDone) {
+                    cameraProviderFuture.get().unbindAll()
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
             }

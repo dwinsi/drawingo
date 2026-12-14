@@ -6,16 +6,27 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Air
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.SportsBasketball
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.example.drawingo.designsystem.components.glossy.GlossyChip
+import com.example.drawingo.designsystem.components.glossy.GlossyDockSurface
+import com.example.drawingo.designsystem.components.glossy.GlossyStyle
+
+private data class CutoutMotionOption(
+    val id: String,
+    val label: String,
+    val icon: ImageVector
+)
 
 @Composable
 fun DrawingoObjectDockControls(
@@ -23,31 +34,39 @@ fun DrawingoObjectDockControls(
     onMotionSelected: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val motionOptions = listOf("NONE", "BOUNCE", "SWIM", "TWIRL", "FLOAT")
+    val motionOptions = listOf(
+        CutoutMotionOption("NONE", "Off", Icons.Rounded.Block),
+        CutoutMotionOption("BOUNCE", "Bounce", Icons.Rounded.SportsBasketball),
+        CutoutMotionOption("SWIM", "Swim", Icons.Rounded.Waves),
+        CutoutMotionOption("TWIRL", "Twirl", Icons.Rounded.Sync),
+        CutoutMotionOption("FLOAT", "Float", Icons.Rounded.Air)
+    )
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        tonalElevation = 4.dp
+    GlossyDockSurface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        shape = RoundedCornerShape(28.dp),
+        elevation = 10.dp
     ) {
         Row(
             modifier = Modifier
+                .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            motionOptions.forEach { motion ->
-                val isSelected = motion == selectedMotion
-                Button(
-                    onClick = { onMotionSelected(motion) },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isSelected) MaterialTheme.colorScheme.primary else Color.LightGray,
-                        contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else Color.Black
-                    )
-                ) {
-                    Text(text = motion)
-                }
+            motionOptions.forEach { option ->
+                val isSelected = option.id == selectedMotion
+                GlossyChip(
+                    label = option.label,
+                    leadingIcon = option.icon,
+                    selected = isSelected,
+                    selectedStyle = GlossyStyle.PrimaryJewel,
+                    unselectedStyle = GlossyStyle.Porcelain,
+                    onClick = { onMotionSelected(option.id) }
+                )
             }
         }
     }

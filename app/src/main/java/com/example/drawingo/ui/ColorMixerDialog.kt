@@ -35,6 +35,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.window.Dialog
+import com.example.drawingo.designsystem.components.glossy.GlossyDockSurface
+import com.example.drawingo.designsystem.components.glossy.GlossyPillButton
+import com.example.drawingo.designsystem.components.glossy.GlossyStyle
 import com.example.drawingo.theme.StudioAccentUi
 import com.example.drawingo.theme.StudioControl
 import com.example.drawingo.theme.StudioMutedText
@@ -58,25 +61,23 @@ fun ColorMixerDialog(
     val previewColor = hexColor ?: Color(red, green, blue)
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = StudioSurface,
-            shadowElevation = 8.dp
+        GlossyDockSurface(
+            shape = RoundedCornerShape(28.dp),
+            elevation = 14.dp
         ) {
             Column(
                 modifier = Modifier.padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
                     "Custom color",
-                    fontWeight = FontWeight.ExtraBold,
                     style = MaterialTheme.typography.titleLarge,
                     color = StudioText
                 )
 
                 Text(
-                    "Adjust the sliders or enter a hex value.",
+                    "Mix with sliders or type a color code.",
                     style = MaterialTheme.typography.bodySmall,
                     color = StudioMutedText
                 )
@@ -125,17 +126,20 @@ fun ColorMixerDialog(
                 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
                 ) {
-                    TextButton(
-                        onClick = onDismiss,
-                        colors = ButtonDefaults.textButtonColors(contentColor = StudioText)
-                    ) { Text("Cancel") }
-                    Button(
-                        onClick = { onColorMixed(hexColor ?: Color(red, green, blue)) },
+                    GlossyPillButton(
+                        text = "Cancel",
+                        style = GlossyStyle.Porcelain,
+                        restingElevation = 3.dp,
+                        onClick = onDismiss
+                    )
+                    GlossyPillButton(
+                        text = "Apply",
+                        style = GlossyStyle.PrimaryJewel,
                         enabled = hexInput.isBlank() || hexColor != null,
-                        colors = ButtonDefaults.buttonColors(containerColor = StudioAccentUi)
-                    ) { Text("Apply") }
+                        onClick = { onColorMixed(hexColor ?: Color(red, green, blue)) }
+                    )
                 }
             }
         }

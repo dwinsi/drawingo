@@ -297,4 +297,27 @@ class PassportPhotoProcessorTest {
         assertNotNull(processed)
         assertEquals(100, processed.width)
     }
+
+    @Test
+    fun createAllPassportPhotoFormats_runsSegmentationOnceAndGeneratesAllThreeFormats() = runTest {
+        val fakeWrapper = FakeSubjectSegmenterWrapper(shouldSucceed = true)
+        val processor = PassportPhotoProcessor(fakeWrapper)
+        val input = Bitmap.createBitmap(400, 500, Bitmap.Config.ARGB_8888)
+        input.eraseColor(Color.rgb(180, 140, 120))
+
+        val result = processor.createAllPassportPhotoFormats(inputBitmap = input, removeBackground = true)
+
+        assertTrue(result.isSuccess)
+        assertEquals("Expected single-pass segmentation for all 3 formats", 1, fakeWrapper.processImageCallCount)
+        val multi = result.getOrThrow()
+        assertEquals(PassportPhotoStandard.STANDARD_2X2.targetWidthPx, multi.photo2x2.width)
+        assertEquals(PassportPhotoStandard.STANDARD_2X2.targetHeightPx, multi.photo2x2.height)
+        assertEquals(PassportPhotoStandard.STANDARD_35X45.targetWidthPx, multi.photo35x45.width)
+        assertEquals(PassportPhotoStandard.STANDARD_35X45.targetHeightPx, multi.photo35x45.height)
+        assertEquals(PassportPhotoStandard.STANDARD_DIGITAL_630X810.targetWidthPx, multi.photoDigital.width)
+        assertEquals(PassportPhotoStandard.STANDARD_DIGITAL_630X810.targetHeightPx, multi.photoDigital.height)
+        assertTrue(multi.bytes2x2.size <= PassportPhotoProcessor.MAX_FILE_SIZE_BYTES)
+        assertTrue(multi.bytes35x45.size <= PassportPhotoProcessor.MAX_FILE_SIZE_BYTES)
+        assertTrue(multi.bytesDigital.size <= PassportPhotoProcessor.MAX_FILE_SIZE_BYTES)
+    }
 }

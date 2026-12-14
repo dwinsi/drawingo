@@ -165,36 +165,40 @@ object ShapeFillUtils {
         val bmpHeight = (height * scale).toInt().coerceAtLeast(1)
 
         val bitmap = android.graphics.Bitmap.createBitmap(bmpWidth, bmpHeight, android.graphics.Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(bitmap)
-        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            style = android.graphics.Paint.Style.STROKE
-            strokeCap = android.graphics.Paint.Cap.ROUND
-            strokeJoin = android.graphics.Paint.Join.ROUND
-            color = android.graphics.Color.BLACK
-        }
+        val pixels = IntArray(bmpWidth * bmpHeight)
+        try {
+            val canvas = android.graphics.Canvas(bitmap)
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.STROKE
+                strokeCap = android.graphics.Paint.Cap.ROUND
+                strokeJoin = android.graphics.Paint.Join.ROUND
+                color = android.graphics.Color.BLACK
+            }
 
-        // Draw boundaries
-        for (stroke in strokes) {
-            paint.strokeWidth = stroke.strokeWidth * scale
-            val path = android.graphics.Path()
-            var isNew = true
-            for (p in stroke.points) {
-                if (p == Offset.Unspecified || p.x.isNaN() || p.y.isNaN()) {
-                    isNew = true
-                } else {
-                    if (isNew) {
-                        path.moveTo(p.x * scale, p.y * scale)
-                        isNew = false
+            // Draw boundaries
+            for (stroke in strokes) {
+                paint.strokeWidth = stroke.strokeWidth * scale
+                val path = android.graphics.Path()
+                var isNew = true
+                for (p in stroke.points) {
+                    if (p == Offset.Unspecified || p.x.isNaN() || p.y.isNaN()) {
+                        isNew = true
                     } else {
-                        path.lineTo(p.x * scale, p.y * scale)
+                        if (isNew) {
+                            path.moveTo(p.x * scale, p.y * scale)
+                            isNew = false
+                        } else {
+                            path.lineTo(p.x * scale, p.y * scale)
+                        }
                     }
                 }
+                canvas.drawPath(path, paint)
             }
-            canvas.drawPath(path, paint)
-        }
 
-        val pixels = IntArray(bmpWidth * bmpHeight)
-        bitmap.getPixels(pixels, 0, bmpWidth, 0, 0, bmpWidth, bmpHeight)
+            bitmap.getPixels(pixels, 0, bmpWidth, 0, 0, bmpWidth, bmpHeight)
+        } finally {
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
 
         val startX = (point.x * scale).toInt().coerceIn(0, bmpWidth - 1)
         val startY = (point.y * scale).toInt().coerceIn(0, bmpHeight - 1)

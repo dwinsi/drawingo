@@ -68,6 +68,7 @@ object CrayonRenderer {
         val offsetY: Float
     )
 
+    @Synchronized
     fun drawCrayonStroke(
         canvas: Canvas,
         stroke: DrawnStroke,

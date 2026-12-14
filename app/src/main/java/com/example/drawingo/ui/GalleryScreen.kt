@@ -8,7 +8,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,21 +27,28 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,25 +61,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
-import com.example.drawingo.ui.DrawingViewModel
-import com.example.drawingo.theme.StudioAccentUi
+import com.example.drawingo.R
+import com.example.drawingo.data.DrawingProject
+import com.example.drawingo.designsystem.components.glossy.GlossyDialog
+import com.example.drawingo.designsystem.components.glossy.GlossyIconButton
+import com.example.drawingo.designsystem.components.glossy.GlossyPillButton
+import com.example.drawingo.designsystem.components.glossy.GlossyStyle
+import com.example.drawingo.designsystem.components.glossy.porcelainGloss
 import com.example.drawingo.theme.StudioAccentSoft
+import com.example.drawingo.theme.StudioAccentUi
 import com.example.drawingo.theme.StudioControl
 import com.example.drawingo.theme.StudioMutedText
 import com.example.drawingo.theme.StudioOutline
 import com.example.drawingo.theme.StudioSurface
 import com.example.drawingo.theme.StudioText
-import com.example.drawingo.ui.components.PassportPhotoDialog
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -82,11 +99,15 @@ import kotlinx.coroutines.withContext
 fun GalleryScreen(
     viewModel: DrawingViewModel,
     onNavigateToCanvas: () -> Unit,
+    onNavigateToCutoutStudio: () -> Unit = {},
     onNavigateToPassportScreen: () -> Unit = {}
 ) {
     val projects by viewModel.allProjects.collectAsState()
     val context = LocalContext.current
-    var fabMenuExpanded by remember { mutableStateOf(false) }
+    var photoMenuExpanded by remember { mutableStateOf(false) }
+    var projectToRename by remember { mutableStateOf<DrawingProject?>(null) }
+    var renameInput by remember { mutableStateOf("") }
+    var projectToDelete by remember { mutableStateOf<DrawingProject?>(null) }
 
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -111,107 +132,158 @@ fun GalleryScreen(
         }
     }
 
+    val launchReferenceCamera = {
+        val cameraDirectory = File(context.cacheDir, "camera_images").apply { mkdirs() }
+        val imageFile = File.createTempFile("drawing-reference-", ".jpg", cameraDirectory)
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            imageFile
+        )
+        cameraImageUri = uri
+        cameraLauncher.launch(uri)
+    }
+
     Scaffold(
         floatingActionButton = {
-            Box {
-                FloatingActionButton(
-                    onClick = { fabMenuExpanded = true },
-                    containerColor = StudioAccentUi,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = CircleShape
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Create a drawing")
+            GlossyIconButton(
+                contentDescription = stringResource(R.string.gallery_action_new_canvas),
+                icon = Icons.Rounded.Add,
+                style = GlossyStyle.PrimaryJewel,
+                visualSize = 56.dp,
+                iconSize = 26.dp,
+                restingElevation = 10.dp,
+                onClick = {
+                    viewModel.createNewProject()
+                    onNavigateToCanvas()
                 }
-                DropdownMenu(
-                    expanded = fabMenuExpanded,
-                    onDismissRequest = { fabMenuExpanded = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Blank canvas") },
-                        leadingIcon = { Icon(Icons.Rounded.Brush, contentDescription = null) },
-                        onClick = {
-                            fabMenuExpanded = false
-                            viewModel.createNewProject()
-                            onNavigateToCanvas()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Take a reference photo") },
-                        leadingIcon = { Icon(Icons.Rounded.CameraAlt, contentDescription = null) },
-                        onClick = {
-                            fabMenuExpanded = false
-                            val cameraDirectory = File(context.cacheDir, "camera_images").apply { mkdirs() }
-                            val imageFile = File.createTempFile("drawing-reference-", ".jpg", cameraDirectory)
-                            val uri = FileProvider.getUriForFile(
-                                context,
-                                "${context.packageName}.fileprovider",
-                                imageFile
-                            )
-                            cameraImageUri = uri
-                            cameraLauncher.launch(uri)
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Choose a reference image") },
-                        leadingIcon = { Icon(Icons.Rounded.Image, contentDescription = null) },
-                        onClick = {
-                            fabMenuExpanded = false
-                            galleryLauncher.launch("image/*")
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Passport photo studio") },
-                        leadingIcon = { Icon(Icons.Rounded.Badge, contentDescription = null) },
-                        onClick = {
-                            fabMenuExpanded = false
-                            onNavigateToPassportScreen()
-                        }
-                    )
-                }
-            }
+            )
         },
         containerColor = StudioSurface
     ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(StudioSurface)
                 .padding(paddingValues)
                 .statusBarsPadding()
         ) {
+            // Top Header with Back-to-Canvas glossy pill & visible count badge
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 20.dp),
-                verticalAlignment = Alignment.Bottom,
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "DRAWINGO STUDIO",
-                        color = StudioAccentUi,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.8.sp
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    GlossyIconButton(
+                        contentDescription = stringResource(R.string.cd_navigate_back),
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        visualSize = 42.dp,
+                        onClick = onNavigateToCanvas
                     )
-                    Text(
-                        text = "Your drawings",
-                        color = StudioText,
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = stringResource(R.string.gallery_eyebrow),
+                            color = StudioAccentUi,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.6.sp
+                        )
+                        Text(
+                            text = stringResource(R.string.gallery_title),
+                            color = StudioText,
+                            style = MaterialTheme.typography.headlineMedium
+                        )
+                    }
                 }
                 if (projects.isNotEmpty()) {
                     Text(
-                        text = "${projects.size} ${if (projects.size == 1) "drawing" else "drawings"}",
+                        text = pluralStringResource(R.plurals.gallery_drawing_count, projects.size, projects.size),
                         color = StudioMutedText,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(StudioSurface)
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .clip(CircleShape)
+                            .background(StudioControl)
+                            .border(1.dp, StudioOutline, CircleShape)
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
             }
+
+            // Quick-Create Glossy Action Strip
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                GlossyPillButton(
+                    text = stringResource(R.string.gallery_action_new_canvas),
+                    leadingIcon = Icons.Rounded.Brush,
+                    style = GlossyStyle.PrimaryJewel,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    onClick = {
+                        viewModel.createNewProject()
+                        onNavigateToCanvas()
+                    }
+                )
+
+                Box {
+                    GlossyPillButton(
+                        text = stringResource(R.string.gallery_action_from_photo),
+                        leadingIcon = Icons.Rounded.PhotoLibrary,
+                        style = GlossyStyle.Porcelain,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        onClick = { photoMenuExpanded = true }
+                    )
+                    DropdownMenu(
+                        expanded = photoMenuExpanded,
+                        onDismissRequest = { photoMenuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.gallery_action_take_photo)) },
+                            leadingIcon = { Icon(Icons.Rounded.CameraAlt, contentDescription = null) },
+                            onClick = {
+                                photoMenuExpanded = false
+                                launchReferenceCamera()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.gallery_action_choose_photo)) },
+                            leadingIcon = { Icon(Icons.Rounded.Image, contentDescription = null) },
+                            onClick = {
+                                photoMenuExpanded = false
+                                galleryLauncher.launch("image/*")
+                            }
+                        )
+                    }
+                }
+
+                GlossyPillButton(
+                    text = "Cutout Studio",
+                    leadingIcon = Icons.Rounded.AutoFixHigh,
+                    style = GlossyStyle.Porcelain,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    onClick = onNavigateToCutoutStudio
+                )
+
+                GlossyPillButton(
+                    text = stringResource(R.string.gallery_action_passport),
+                    leadingIcon = Icons.Rounded.Badge,
+                    style = GlossyStyle.Porcelain,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    onClick = onNavigateToPassportScreen
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
 
             if (projects.isEmpty()) {
                 Box(
@@ -223,103 +295,222 @@ fun GalleryScreen(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
-                                viewModel.createNewProject()
-                                onNavigateToCanvas()
-                            },
+                            .shadow(
+                                elevation = 8.dp,
+                                shape = RoundedCornerShape(28.dp),
+                                ambientColor = Color(0xFF1E2942).copy(alpha = 0.12f),
+                                spotColor = Color(0xFF1E2942).copy(alpha = 0.18f)
+                            ),
                         shape = RoundedCornerShape(28.dp),
                         colors = CardDefaults.cardColors(containerColor = StudioSurface),
                         border = BorderStroke(1.dp, StudioOutline),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 30.dp, vertical = 40.dp),
+                                .padding(horizontal = 28.dp, vertical = 36.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(76.dp)
-                                    .clip(CircleShape)
-                                    .background(StudioAccentSoft),
+                                    .size(72.dp)
+                                    .porcelainGloss(
+                                        style = GlossyStyle.TonalAccent,
+                                        shape = CircleShape,
+                                        restingElevation = 6.dp
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     Icons.Rounded.Brush,
                                     contentDescription = null,
                                     tint = StudioAccentUi,
-                                    modifier = Modifier.size(34.dp)
+                                    modifier = Modifier.size(32.dp)
                                 )
                             }
-                            Spacer(Modifier.height(22.dp))
+                            Spacer(Modifier.height(20.dp))
                             Text(
-                                text = "A little space to create",
+                                text = stringResource(R.string.gallery_empty_title),
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.SemiBold,
                                 color = StudioText
                             )
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                text = "Start with a blank canvas, or bring a reference image into your studio.",
+                                text = stringResource(R.string.gallery_empty_body),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = StudioMutedText
                             )
-                            Spacer(Modifier.height(20.dp))
-                            Text(
-                                text = "Tap to start drawing",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = StudioAccentUi
+                            Spacer(Modifier.height(24.dp))
+                            GlossyPillButton(
+                                text = stringResource(R.string.gallery_empty_cta),
+                                leadingIcon = Icons.Rounded.Brush,
+                                style = GlossyStyle.PrimaryJewel,
+                                onClick = {
+                                    viewModel.createNewProject()
+                                    onNavigateToCanvas()
+                                }
                             )
                         }
                     }
                 }
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 156.dp),
-                    contentPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 100.dp),
+                    columns = GridCells.Adaptive(minSize = 160.dp),
+                    contentPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 104.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     items(projects, key = { it.id }) { project ->
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    viewModel.loadProject(project.id)
-                                    onNavigateToCanvas()
-                                },
-                            shape = RoundedCornerShape(24.dp),
-                            colors = CardDefaults.cardColors(containerColor = StudioSurface),
-                            border = BorderStroke(1.dp, StudioOutline),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                ProjectThumbnail(
-                                    path = project.thumbnailPath,
-                                    description = "Preview of ${project.name}"
-                                )
-                                Column(
-                                    modifier = Modifier.padding(start = 4.dp, top = 14.dp, end = 4.dp, bottom = 4.dp),
-                                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    val dateFormat = remember { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()) }
-                                    Text(
-                                        text = project.name,
-                                        maxLines = 1,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = StudioText,
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                    Text(
-                                        text = "Edited ${dateFormat.format(Date(project.updatedAt))}",
-                                        fontSize = 12.sp,
-                                        color = StudioMutedText
-                                    )
-                                }
+                        ProjectGalleryCard(
+                            project = project,
+                            onOpen = {
+                                viewModel.loadProject(project.id)
+                                onNavigateToCanvas()
+                            },
+                            onRenameRequest = {
+                                projectToRename = project
+                                renameInput = project.name
+                            },
+                            onDeleteRequest = {
+                                projectToDelete = project
                             }
-                        }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    projectToRename?.let { target ->
+        GlossyDialog(
+            title = stringResource(R.string.gallery_rename_title),
+            onDismissRequest = { projectToRename = null },
+            dismissLabel = stringResource(R.string.common_cancel),
+            confirmLabel = stringResource(R.string.common_save),
+            confirmEnabled = renameInput.trim().isNotEmpty(),
+            onConfirm = {
+                viewModel.renameProject(target.id, renameInput)
+                projectToRename = null
+            },
+            content = {
+                OutlinedTextField(
+                    value = renameInput,
+                    onValueChange = { if (it.length <= 60) renameInput = it },
+                    label = { Text(stringResource(R.string.gallery_rename_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        )
+    }
+
+    projectToDelete?.let { target ->
+        GlossyDialog(
+            title = stringResource(R.string.gallery_delete_title),
+            body = stringResource(R.string.gallery_delete_body, target.name),
+            onDismissRequest = { projectToDelete = null },
+            dismissLabel = stringResource(R.string.common_cancel),
+            confirmLabel = stringResource(R.string.common_delete),
+            confirmStyle = GlossyStyle.DestructiveJewel,
+            onConfirm = {
+                viewModel.deleteProject(target.id)
+                projectToDelete = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun ProjectGalleryCard(
+    project: DrawingProject,
+    onOpen: () -> Unit,
+    onRenameRequest: () -> Unit,
+    onDeleteRequest: () -> Unit
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    val dateFormat = remember { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()) }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 4.dp,
+                shape = RoundedCornerShape(22.dp),
+                ambientColor = Color(0xFF1E2942).copy(alpha = 0.10f),
+                spotColor = Color(0xFF1E2942).copy(alpha = 0.14f)
+            )
+            .clickable(onClick = onOpen),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = StudioSurface),
+        border = BorderStroke(1.dp, StudioOutline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            ProjectThumbnail(path = project.thumbnailPath)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 6.dp, top = 10.dp, end = 2.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics(mergeDescendants = true) {},
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = project.name,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = StudioText,
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        text = stringResource(R.string.gallery_card_edited, dateFormat.format(Date(project.updatedAt))),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = StudioMutedText,
+                        maxLines = 1
+                    )
+                }
+
+                Box {
+                    GlossyIconButton(
+                        contentDescription = "Options for ${project.name}",
+                        icon = Icons.Rounded.MoreHoriz,
+                        visualSize = 36.dp,
+                        iconSize = 18.dp,
+                        restingElevation = 2.dp,
+                        onClick = { menuExpanded = true }
+                    )
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.common_rename)) },
+                            leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+                            onClick = {
+                                menuExpanded = false
+                                onRenameRequest()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.common_delete)) },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Rounded.DeleteOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onDeleteRequest()
+                            }
+                        )
                     }
                 }
             }
@@ -328,7 +519,7 @@ fun GalleryScreen(
 }
 
 @Composable
-private fun ProjectThumbnail(path: String?, description: String) {
+private fun ProjectThumbnail(path: String?) {
     val bitmap by produceState<Bitmap?>(initialValue = null, key1 = path) {
         value = if (path.isNullOrBlank()) null else withContext(Dispatchers.IO) {
             decodeSampledBitmapFromFile(path, 512, 512)
@@ -338,11 +529,11 @@ private fun ProjectThumbnail(path: String?, description: String) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(1.15f)
-            .clip(RoundedCornerShape(13.dp))
+            .aspectRatio(1.12f)
+            .clip(RoundedCornerShape(14.dp))
             .background(StudioControl)
-            .padding(8.dp)
-            .semantics { contentDescription = description },
+            .border(1.dp, StudioOutline, RoundedCornerShape(14.dp))
+            .padding(6.dp),
         contentAlignment = Alignment.Center
     ) {
         if (bitmap != null) {
@@ -350,14 +541,16 @@ private fun ProjectThumbnail(path: String?, description: String) {
                 bitmap = bitmap!!.asImageBitmap(),
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(10.dp))
             )
         } else {
             Icon(
                 Icons.Rounded.Brush,
                 contentDescription = null,
                 tint = StudioMutedText,
-                modifier = Modifier.size(36.dp)
+                modifier = Modifier.size(32.dp)
             )
         }
     }

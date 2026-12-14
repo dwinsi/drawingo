@@ -3,19 +3,25 @@ package com.example.drawingo.ar.ui
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,10 +41,16 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.example.drawingo.ar.DrawingoObjectProcessor
+import com.example.drawingo.designsystem.components.glossy.GlossyPillButton
+import com.example.drawingo.designsystem.components.glossy.GlossyStyle
+import com.example.drawingo.theme.IrisGlossTop
 import kotlinx.coroutines.launch
 
 @Composable
@@ -58,10 +70,9 @@ fun LassoSelectionOverlay(
 
     Surface(
         modifier = modifier.fillMaxSize(),
-        color = Color.Black
+        color = Color(0xFF0E1017)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // Interactive Image + Lasso Canvas
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
@@ -129,7 +140,6 @@ fun LassoSelectionOverlay(
                     )
                 }
 
-                // Draw active lasso outline
                 if (lassoPoints.size > 1) {
                     val path = Path().apply {
                         moveTo(lassoPoints.first().x, lassoPoints.first().y)
@@ -138,70 +148,94 @@ fun LassoSelectionOverlay(
                         }
                         close()
                     }
-
-                    // Cyan dashed outline
                     drawPath(
                         path = path,
-                        color = Color.Cyan,
+                        color = Color.White,
+                        style = Stroke(width = 7f, cap = StrokeCap.Round)
+                    )
+                    drawPath(
+                        path = path,
+                        color = IrisGlossTop,
                         style = Stroke(
-                            width = 6f,
+                            width = 5f,
                             cap = StrokeCap.Round,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(15f, 10f), 0f)
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f), 0f)
                         )
                     )
                 }
             }
 
-            // Header instruction / Processing Indicator
+            // Frosted Top Instruction Pill (zero emojis)
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .statusBarsPadding()
-                    .padding(top = 16.dp),
-                shape = RoundedCornerShape(20.dp),
-                color = Color(0xCC000000)
+                    .padding(top = 16.dp, start = 16.dp, end = 16.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+                shape = RoundedCornerShape(22.dp),
+                color = Color(0xCC121520)
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (isProcessing) {
-                        CircularProgressIndicator(color = Color.Cyan)
+                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(28.dp))
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Extracting selection...",
+                            text = "Creating cutout…",
                             style = MaterialTheme.typography.titleMedium,
                             color = Color.White
                         )
                     } else {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Gesture,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = "Trace around an object",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color.White
+                            )
+                        }
                         Text(
-                            text = "✏️ Circle the item you want to select",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color.White
-                        )
-                        Text(
-                            text = "Draw a loop around any object in the photo",
+                            text = "Draw a loop around what you want to keep",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.LightGray
+                            color = Color(0xFFC7CEE0)
                         )
                     }
                 }
             }
 
-            // Bottom Action Controls
+            // Bottom Glossy Controls (properly spaced horizontally)
             if (!isProcessing) {
                 Row(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 24.dp)
+                        .navigationBarsPadding()
+                        .padding(bottom = 24.dp, start = 16.dp, end = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedButton(onClick = onAutoAiRequested) {
-                        Text("🤖 Auto AI Cutout", color = Color.White)
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Button(onClick = onCancel) {
-                        Text("Cancel")
-                    }
+                    GlossyPillButton(
+                        text = "Auto cutout",
+                        leadingIcon = Icons.Rounded.AutoAwesome,
+                        style = GlossyStyle.FrostedCamera,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        onClick = onAutoAiRequested
+                    )
+                    GlossyPillButton(
+                        text = "Cancel",
+                        style = GlossyStyle.Porcelain,
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                        onClick = onCancel
+                    )
                 }
             }
         }

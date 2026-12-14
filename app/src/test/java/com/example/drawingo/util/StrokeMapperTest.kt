@@ -33,4 +33,22 @@ class StrokeMapperTest {
         assertEquals(originalStroke.points[0].x, restoredStroke.points[0].x, 0.1f)
         assertEquals(originalStroke.points[0].y, restoredStroke.points[0].y, 0.1f)
     }
+
+    @Test
+    fun `toEntity and fromEntity preserves Offset Unspecified subpath separators for fills`() {
+        val fillStroke = DrawnStroke(
+            id = 99L,
+            color = Color.Blue,
+            tool = DrawingTool.FILL,
+            points = listOf(Offset(10f, 10f), Offset(50f, 10f), Offset.Unspecified, Offset(20f, 20f))
+        )
+
+        val entity = StrokeMapper.toEntity(fillStroke, projectId = 1L, layerId = 1L, frameIndex = 0, orderIndex = 0)
+        val restored = StrokeMapper.fromEntity(entity, strokeId = 99L)
+
+        assertEquals(4, restored.points.size)
+        assertEquals(Offset(10f, 10f), restored.points[0])
+        assertEquals(Offset.Unspecified, restored.points[2])
+        assertEquals(Offset(20f, 20f), restored.points[3])
+    }
 }

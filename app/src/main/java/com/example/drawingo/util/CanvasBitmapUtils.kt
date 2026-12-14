@@ -92,9 +92,22 @@ object CanvasBitmapUtils {
 
             if (tool == DrawingTool.FILL) {
                 val fillPath = Path().apply {
-                    moveTo(stroke.points.first().x, stroke.points.first().y)
-                    stroke.points.drop(1).forEach { lineTo(it.x, it.y) }
-                    close()
+                    fillType = Path.FillType.EVEN_ODD
+                    var isNewSubpath = true
+                    for (pt in stroke.points) {
+                        if (pt == Offset.Unspecified || pt.x.isNaN() || pt.y.isNaN()) {
+                            if (!isNewSubpath) close()
+                            isNewSubpath = true
+                        } else {
+                            if (isNewSubpath) {
+                                moveTo(pt.x * scale + offsetX, pt.y * scale + offsetY)
+                                isNewSubpath = false
+                            } else {
+                                lineTo(pt.x * scale + offsetX, pt.y * scale + offsetY)
+                            }
+                        }
+                    }
+                    if (!isNewSubpath) close()
                 }
                 paint.style = Paint.Style.FILL
                 canvas.drawPath(fillPath, paint)

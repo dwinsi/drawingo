@@ -20,15 +20,15 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.Square
+import androidx.compose.material.icons.rounded.SentimentNeutral
 import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.example.drawingo.designsystem.components.glossy.GlossyDockSurface
+import com.example.drawingo.designsystem.components.glossy.GlossyIconButton
+import com.example.drawingo.designsystem.components.glossy.GlossyPillButton
+import com.example.drawingo.designsystem.components.glossy.GlossyStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,18 +52,16 @@ fun PassportPosingGuideDialog(
     modifier: Modifier = Modifier
 ) {
     Dialog(onDismissRequest = onDismissRequest) {
-        Surface(
-            modifier = modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp)),
-            color = StudioSurface,
-            tonalElevation = 8.dp
+        GlossyDockSurface(
+            modifier = modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            elevation = 14.dp
         ) {
             Column(
                 modifier = Modifier
                     .padding(24.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 // Top Header
                 Row(
@@ -72,6 +70,7 @@ fun PassportPosingGuideDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
+                        modifier = Modifier.weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -91,70 +90,66 @@ fun PassportPosingGuideDialog(
                         }
                         Column {
                             Text(
-                                text = "How to Pose for Passport",
+                                text = "Posing guide",
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
                                 color = StudioText
                             )
                             Text(
-                                text = "Official Posing & Alignment Rules",
+                                text = "Tips for clear passport photos",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = StudioMutedText
                             )
                         }
                     }
 
-                    IconButton(onClick = onDismissRequest) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = StudioMutedText)
-                    }
+                    GlossyIconButton(
+                        contentDescription = "Close",
+                        icon = Icons.Rounded.Close,
+                        visualSize = 38.dp,
+                        restingElevation = 3.dp,
+                        onClick = onDismissRequest
+                    )
                 }
 
                 // Checklist Items
                 PosingGuideItem(
                     icon = Icons.Rounded.Face,
-                    title = "Head Straight & Level",
-                    description = "Look directly into camera lens. Keep head upright with no tilting or turning sideways."
+                    title = "Head straight & level",
+                    description = "Look directly into the camera lens. Keep your head upright without tilting."
                 )
 
                 PosingGuideItem(
                     icon = Icons.Rounded.Visibility,
-                    title = "Eyes Open & Fully Visible",
+                    title = "Eyes open & visible",
                     description = "Keep both eyes open and clearly visible. Remove tinted glasses or sunglasses."
                 )
 
                 PosingGuideItem(
-                    icon = Icons.Rounded.Square,
-                    title = "Neutral Facial Expression",
-                    description = "Maintain a neutral facial expression with mouth closed, or a natural soft smile."
+                    icon = Icons.Rounded.SentimentNeutral,
+                    title = "Neutral expression",
+                    description = "Keep a relaxed, neutral expression with your mouth closed."
                 )
 
                 PosingGuideItem(
                     icon = Icons.Rounded.LightMode,
-                    title = "Even Studio Lighting",
-                    description = "Ensure balanced lighting on face without harsh shadows under eyes or chin."
+                    title = "Even lighting",
+                    description = "Face a soft light source so there are no harsh shadows under your eyes or chin."
                 )
 
                 PosingGuideItem(
                     icon = Icons.Rounded.CheckCircle,
-                    title = "Centered Head & Shoulders",
-                    description = "Align head inside oval marker and level shoulders along shoulder guide lines."
+                    title = "Centered head & shoulders",
+                    description = "Align your face inside the oval guide and keep both shoulders level."
                 )
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
 
-                Button(
-                    onClick = onDismissRequest,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = StudioAccentUi,
-                        contentColor = Color.White
-                    )
-                ) {
-                    Text("Got It", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                }
+                GlossyPillButton(
+                    text = "Got it",
+                    style = GlossyStyle.PrimaryJewel,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onDismissRequest
+                )
             }
         }
     }

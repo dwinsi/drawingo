@@ -34,6 +34,7 @@ object WatercolorRenderer {
 
     private val shaderMatrix = Matrix()
 
+    @Synchronized
     fun draw(
         canvas: Canvas,
         stroke: DrawnStroke,

@@ -13,7 +13,11 @@ class FakeSubjectSegmenterWrapper(
     private val failureException: Throwable = IllegalStateException("Test segmentation failed")
 ) : SubjectSegmenterWrapper {
 
+    var processImageCallCount: Int = 0
+        private set
+
     override suspend fun processImage(inputBitmap: Bitmap): Result<Bitmap> {
+        processImageCallCount++
         if (!shouldSucceed) {
             return Result.failure(failureException)
         }

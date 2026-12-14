@@ -1,10 +1,14 @@
 package com.example.drawingo.data
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.util.UUID
 
-@Entity(tableName = "drawingo_objects")
+@Entity(
+    tableName = "drawingo_objects",
+    indices = [Index(value = ["projectId"])]
+)
 data class DrawingoObjectEntity(
     @PrimaryKey
     val id: String = UUID.randomUUID().toString(),

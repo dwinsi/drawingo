@@ -107,10 +107,9 @@ dependencies {
   // Coroutines Play Services interop (for ML Kit await tasks)
   implementation(libs.kotlinx.coroutines.play.services)
 
-  // ML Kit & ARCore
+  // On-device ML Kit Subject Segmentation
   implementation(libs.mlkit.subject.segmentation)
   implementation(libs.mlkit.vision.common)
-  implementation(libs.arcore)
 
   // CameraX
   implementation(libs.androidx.camera.core)

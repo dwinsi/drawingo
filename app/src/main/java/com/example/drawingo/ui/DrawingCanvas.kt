@@ -1,172 +1,153 @@
 package com.example.drawingo.ui
 
 import android.net.Uri
-import androidx.compose.material.icons.rounded.Badge
-import com.example.drawingo.ui.components.PassportPhotoDialog
-import com.example.drawingo.util.SprayRenderer
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.offset
-import androidx.compose.runtime.mutableFloatStateOf
-import kotlin.math.roundToInt
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Redo
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.RadioButton
-import androidx.compose.ui.window.Dialog
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.rememberCoroutineScope
-import android.graphics.Bitmap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntSize
-import android.graphics.BitmapFactory
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.FileProvider
-import java.io.File
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.graphics.drawscope.withTransform
-import com.example.drawingo.animation.QuickMagicRenderer.processMagicStroke
-import com.example.drawingo.model.DrawingFrame
-import com.example.drawingo.model.CanvasPaperStyle
-import com.example.drawingo.model.AnimationCategory
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.launch
-import androidx.compose.ui.window.DialogProperties
-import com.example.drawingo.ar.DefaultSubjectSegmenterWrapper
-import com.example.drawingo.ar.DrawingoObjectProcessor
-import com.example.drawingo.ar.ui.DrawingoObjectCanvasOverlay
-import com.example.drawingo.ar.ui.DrawingoObjectDockControls
-import com.example.drawingo.ar.ui.DrawingoObjectUiState
-import com.example.drawingo.ar.ui.DrawingoObjectViewModel
-import com.example.drawingo.ar.ui.LassoSelectionOverlay
-import com.example.drawingo.ar.ui.DrawingoArCameraScreen
-import com.example.drawingo.ar.ui.StickerLibraryTray
-import com.example.drawingo.ar.ui.MultiSubjectPickerOverlay
-import com.example.drawingo.data.DefaultDrawingoObjectRepository
-import com.example.drawingo.data.DrawingoObjectEntity
-import com.example.drawingo.data.DrawingDatabase
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Redo
-import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.Icon
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.FileProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.drawingo.R
+import com.example.drawingo.animation.QuickMagicRenderer.processMagicStroke
+import com.example.drawingo.designsystem.components.glossy.GlossyDialog
+import com.example.drawingo.designsystem.components.glossy.GlossyDockSurface
+import com.example.drawingo.designsystem.components.glossy.GlossyIconButton
+import com.example.drawingo.designsystem.components.glossy.GlossyPillButton
+import com.example.drawingo.designsystem.components.glossy.GlossyStyle
+import com.example.drawingo.designsystem.components.glossy.porcelainGloss
+import com.example.drawingo.model.CanvasPaperStyle
 import com.example.drawingo.model.DrawingTool
 import com.example.drawingo.model.DrawingoPalette
 import com.example.drawingo.model.DrawnStroke
-import com.example.drawingo.util.CanvasBitmapUtils
-import com.example.drawingo.util.CrayonRenderer
-import com.example.drawingo.util.WatercolorRenderer
+import com.example.drawingo.model.SymmetryMode
+import com.example.drawingo.theme.DrawingoThemeMode
+import com.example.drawingo.theme.LocalReducedMotion
 import com.example.drawingo.theme.StudioAccent
 import com.example.drawingo.theme.StudioAccentSoft
 import com.example.drawingo.theme.StudioAccentUi
-import com.example.drawingo.theme.DrawingoThemeMode
 import com.example.drawingo.theme.StudioControl
 import com.example.drawingo.theme.StudioMutedText
 import com.example.drawingo.theme.StudioOutline
 import com.example.drawingo.theme.StudioSurface
 import com.example.drawingo.theme.StudioText
+import com.example.drawingo.util.CanvasBitmapUtils
+import com.example.drawingo.util.CrayonRenderer
+import com.example.drawingo.util.ExportUtils
+import com.example.drawingo.util.SprayRenderer
+import com.example.drawingo.util.WatercolorRenderer
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @get:Composable
 val ToolDockBackgroundColor: Color get() = StudioSurface
@@ -180,6 +161,7 @@ val DockShadow = Color(0x33000000)
 fun DrawingCanvas(
     viewModel: DrawingViewModel,
     onNavigateBack: () -> Unit,
+    onNavigateToCutoutStudio: () -> Unit = {},
     onNavigateToPassportScreen: () -> Unit = {},
     modifier: Modifier = Modifier,
     themeMode: DrawingoThemeMode = DrawingoThemeMode.SYSTEM,
@@ -211,48 +193,17 @@ fun DrawingCanvas(
     val canvasOffsetX by viewModel.canvasOffsetX.collectAsState()
     val canvasOffsetY by viewModel.canvasOffsetY.collectAsState()
 
-    var showObjectArDialog by remember { mutableStateOf(false) }
-    var arCapturedImageUri by remember { mutableStateOf<Uri?>(null) }
-    
-    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-        if (success) {
-            showObjectArDialog = true
-        }
-    }
-
-    val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
-        if (isGranted) {
-            val file = File(context.cacheDir, "drawingo_ar_capture_${System.currentTimeMillis()}.jpg")
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-            arCapturedImageUri = uri
-            cameraLauncher.launch(uri)
-        } else {
-            android.widget.Toast.makeText(context, "Camera permission is required for Object AR", android.widget.Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    val launchArCameraFlow = {
-        val permissionCheck = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA)
-        if (permissionCheck == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            val file = File(context.cacheDir, "drawingo_ar_capture_${System.currentTimeMillis()}.jpg")
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-            arCapturedImageUri = uri
-            cameraLauncher.launch(uri)
-        } else {
-            cameraPermissionLauncher.launch(android.Manifest.permission.CAMERA)
-        }
-    }
-
     var isToolDrawerExpanded by remember { mutableStateOf(false) }
-    val completedStrokes by viewModel.completedStrokes.collectAsState()
     val activeStrokesState = viewModel.activeStrokes.collectAsState()
     val isDrawingActive by viewModel.isDrawing.collectAsState()
     val isDrawing = isDrawingActive && !isToolDrawerExpanded
+    val reducedMotion = LocalReducedMotion.current
     val controlsAlpha by animateFloatAsState(
         targetValue = if (isDrawing) 0.15f else 1.0f,
-        animationSpec = tween(180),
+        animationSpec = tween(if (reducedMotion) 0 else 180),
         label = "controlsAlpha"
     )
+    val mainScope = rememberCoroutineScope()
 
     var toolDockHeightPx by remember { mutableIntStateOf(0) }
     var canvasBoundsPx by remember { mutableStateOf(IntSize.Zero) }
@@ -266,6 +217,11 @@ fun DrawingCanvas(
     }
     var isToolCaddyExpanded by remember { mutableStateOf(false) }
     var showClearConfirmDialog by remember { mutableStateOf(false) }
+    var showAppearanceDialog by remember { mutableStateOf(false) }
+
+    val soundEffectsEnabled by viewModel.soundEffectsEnabled.collectAsState()
+    val showTextPrompt by viewModel.showTextPrompt.collectAsState()
+    val textPromptInitialValue by viewModel.textPromptInitialValue.collectAsState()
 
     LaunchedEffect(isDrawing) {
         if (isDrawing) {
@@ -282,7 +238,6 @@ fun DrawingCanvas(
     var showPaperStyleMenu by remember { mutableStateOf(false) }
     var showLayersMenu by remember { mutableStateOf(false) }
     var showAnimationDock by remember { mutableStateOf(false) }
-    var showMenus by remember { mutableStateOf(false) }
     var isZenMode by remember { mutableStateOf(false) }
 
     
@@ -293,6 +248,17 @@ fun DrawingCanvas(
     val onionSkinEnabled by viewModel.onionSkinEnabled.collectAsState()
     val activePresets by viewModel.activePresets.collectAsState()
     val backgroundImagePath by viewModel.backgroundImagePath.collectAsState()
+
+    // Async decode of background reference image off the UI thread (prevents per-frame disk I/O in Canvas)
+    val backgroundImageBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = backgroundImagePath) {
+        value = if (backgroundImagePath.isNullOrBlank()) {
+            null
+        } else {
+            withContext(Dispatchers.IO) {
+                runCatching { BitmapFactory.decodeFile(backgroundImagePath)?.asImageBitmap() }.getOrNull()
+            }
+        }
+    }
 
     val replayTimeline = remember(layers, currentFrameIndex) {
         buildStrokeReplayTimeline(layers, currentFrameIndex)
@@ -418,22 +384,20 @@ fun DrawingCanvas(
                     translate(canvasOffsetX, canvasOffsetY)
                     scale(canvasScale, canvasScale, pivot = Offset.Zero)
                 }) {
-                        if (backgroundImagePath != null) {
-                            val bitmap = BitmapFactory.decodeFile(backgroundImagePath)?.asImageBitmap()
-                            if (bitmap != null) {
-                                // Scale to fit center
-                                val imgScale = minOf(size.width / bitmap.width, size.height / bitmap.height)
-                                val drawWidth = bitmap.width * imgScale
-                                val drawHeight = bitmap.height * imgScale
-                                val left = (size.width - drawWidth) / 2f
-                                val top = (size.height - drawHeight) / 2f
-                                
-                                withTransform({
-                                    translate(left, top)
-                                    scale(imgScale, imgScale, pivot = Offset.Zero)
-                                }) {
-                                    drawImage(image = bitmap)
-                                }
+                        val bgBitmap = backgroundImageBitmap
+                        if (bgBitmap != null) {
+                            // Scale to fit center
+                            val imgScale = minOf(size.width / bgBitmap.width, size.height / bgBitmap.height)
+                            val drawWidth = bgBitmap.width * imgScale
+                            val drawHeight = bgBitmap.height * imgScale
+                            val left = (size.width - drawWidth) / 2f
+                            val top = (size.height - drawHeight) / 2f
+
+                            withTransform({
+                                translate(left, top)
+                                scale(imgScale, imgScale, pivot = Offset.Zero)
+                            }) {
+                                drawImage(image = bgBitmap)
                             }
                         }
                         
@@ -468,48 +432,31 @@ fun DrawingCanvas(
             }
         }
 
-        AnimatedVisibility(
-            visible = !isZenMode && showMenus,
-            enter = fadeIn() + slideInVertically(initialOffsetY = { -it }),
-            exit = fadeOut() + slideOutVertically(targetOffsetY = { -it }),
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(12.dp)
-                .align(Alignment.TopCenter)
-                .graphicsLayer { alpha = controlsAlpha }
-        ) {
-            // Top Action Bar
-            TopKeepBar(
+        // Minimal 2-Cluster Glossy Top HUD (always reachable, gently fades while drawing)
+        if (!isZenMode) {
+            GlossyCanvasTopHud(
                 canUndo = canUndo,
                 canRedo = canRedo,
                 isAnimationDockVisible = showAnimationDock,
-                onToggleAnimationDock = { showAnimationDock = !showAnimationDock },
+                symmetryMode = symmetryMode,
+                soundEffectsEnabled = soundEffectsEnabled,
+                themeMode = themeMode,
+                toolCaddyOnLeft = toolCaddyOnLeft,
+                viewModel = viewModel,
+                onGalleryClick = onNavigateBack,
                 onUndo = { viewModel.undo() },
                 onRedo = { viewModel.redo() },
-                onClear = { viewModel.clearCanvas() },
-                onHideMenuClick = { showMenus = false },
-                onZenModeClick = { isZenMode = true },
-                onObjectArClick = launchArCameraFlow,
                 onLayersClick = { showLayersMenu = true },
+                onToggleAnimationDock = {
+                    showAnimationDock = !showAnimationDock
+                    if (showAnimationDock) isToolDrawerExpanded = false
+                },
+                onObjectArClick = onNavigateToCutoutStudio,
+                onPassportPhotoClick = onNavigateToPassportScreen,
                 onPaperStyleClick = { showPaperStyleMenu = true },
-                onSaveEditableProject = {
-                    val projectName = "Drawing ${System.currentTimeMillis() % 1000}"
-                    viewModel.saveCurrentProject(projectName, context) {
-                        android.widget.Toast.makeText(context, "Editable project saved", android.widget.Toast.LENGTH_SHORT).show()
-                    }
-                },
-                onExportClick = { format -> 
-                    val flatStrokes = layers.flatMap { layer -> layer.frames.getOrNull(currentFrameIndex)?.strokes ?: emptyList() }
-                    val bitmap = CanvasBitmapUtils.createBitmapFromStrokes(flatStrokes, viewModel.screenWidth.toInt(), viewModel.screenHeight.toInt(), backgroundImagePath = backgroundImagePath)
-                    com.example.drawingo.util.ExportUtils.saveBitmapToGallery(context, bitmap, "Drawingo_${System.currentTimeMillis()}", format == "PNG")
-                },
-                onGalleryClick = onNavigateBack,
-                viewModel = viewModel,
-                modifier = Modifier.fillMaxWidth(),
-                themeMode = themeMode,
-                onThemeModeChange = onThemeModeChange,
-                toolCaddyOnLeft = toolCaddyOnLeft,
+                onToggleSymmetry = { viewModel.toggleSymmetryMode() },
+                onFocusModeClick = { isZenMode = true },
+                onAppearanceClick = { showAppearanceDialog = true },
                 onToggleToolCaddySide = {
                     toolCaddyOnLeft = !toolCaddyOnLeft
                     toolCaddyOffsetYDp = 0f
@@ -518,11 +465,72 @@ fun DrawingCanvas(
                         .putFloat("tool_caddy_offset_y_dp", 0f)
                         .apply()
                 },
-                onPassportPhotoClick = onNavigateToPassportScreen
+                onToggleSoundEffects = {
+                    val next = !soundEffectsEnabled
+                    viewModel.setSoundEffectsEnabled(next)
+                    caddyPreferences.edit().putBoolean("sound_effects_enabled", next).apply()
+                },
+                onSaveEditableProject = {
+                    viewModel.saveCurrentProject(viewModel.defaultProjectName(), context) {
+                        android.widget.Toast.makeText(
+                            context,
+                            context.getString(R.string.canvas_project_saved_toast),
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                },
+                onExportClick = { format ->
+                    val visibleStrokes = layers
+                        .filter { it.isVisible && it.opacity > 0f }
+                        .flatMap { layer ->
+                            layer.frames.getOrNull(currentFrameIndex)?.strokes.orEmpty().map { stroke ->
+                                stroke.copy(alpha = stroke.alpha * layer.opacity.coerceIn(0f, 1f))
+                            }
+                        }
+                    val targetWidth = viewModel.screenWidth.toInt().coerceAtLeast(100)
+                    val targetHeight = viewModel.screenHeight.toInt().coerceAtLeast(100)
+                    val bgPathSnapshot = backgroundImagePath
+                    mainScope.launch {
+                        val savedUri = withContext(Dispatchers.Default) {
+                            val bitmap = CanvasBitmapUtils.createBitmapFromStrokes(
+                                strokes = visibleStrokes,
+                                screenWidth = targetWidth,
+                                screenHeight = targetHeight,
+                                backgroundImagePath = bgPathSnapshot
+                            )
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    ExportUtils.saveBitmapToGallery(
+                                        context,
+                                        bitmap,
+                                        "Drawingo_${System.currentTimeMillis()}",
+                                        format == "PNG"
+                                    )
+                                }
+                            } finally {
+                                if (!bitmap.isRecycled) bitmap.recycle()
+                            }
+                        }
+                        val message = if (savedUri != null) {
+                            context.getString(R.string.canvas_export_success_toast, format)
+                        } else {
+                            context.getString(R.string.canvas_export_failed_toast)
+                        }
+                        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onClearRequest = { showClearConfirmDialog = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .align(Alignment.TopCenter)
+                    .graphicsLayer { alpha = controlsAlpha }
             )
         }
-        
-        if (!isZenMode) {
+
+        // Mutually exclusive bottom dock: Drawing Tool Dock OR Animation Dock
+        if (!isZenMode && !showAnimationDock) {
             StudioToolDock(
                 selectedTool = selectedTool,
                 selectedStrokeWidth = selectedStrokeWidth,
@@ -598,398 +606,212 @@ fun DrawingCanvas(
             )
         }
 
-        if (!isZenMode && !showMenus) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .statusBarsPadding()
-                    .padding(start = 16.dp, top = 12.dp)
-                    .graphicsLayer { alpha = controlsAlpha },
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CompactAction(
-                    icon = Icons.Rounded.Menu,
-                    label = "Show menus",
-                    onClick = { showMenus = true }
-                )
-                CompactAction(
-                    icon = Icons.Rounded.CenterFocusWeak,
-                    label = "Focus Mode",
-                    onClick = { isZenMode = true }
-                )
-                CompactAction(
-                    icon = Icons.AutoMirrored.Rounded.Undo,
-                    label = "Undo",
-                    enabled = canUndo,
-                    onClick = { viewModel.undo() }
-                )
-                CompactAction(
-                    icon = Icons.AutoMirrored.Rounded.Redo,
-                    label = "Redo",
-                    enabled = canRedo,
-                    onClick = { viewModel.redo() }
-                )
-            }
-        }
-
-        // Exit Focus Mode Floating Pill Button
+        // Exit Focus Mode Floating Glossy Pill Button
         AnimatedVisibility(
             visible = isZenMode,
-            enter = fadeIn() + slideInVertically(initialOffsetY = { -it }),
-            exit = fadeOut() + slideOutVertically(targetOffsetY = { -it }),
+            enter = fadeIn(tween(if (reducedMotion) 0 else 180)),
+            exit = fadeOut(tween(if (reducedMotion) 0 else 180)),
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
                 .padding(top = 12.dp)
         ) {
-            Surface(
-                onClick = { isZenMode = false },
-                shape = CircleShape,
-                color = ToolDockBackgroundColor.copy(alpha = 0.96f),
-                border = BorderStroke(1.dp, StudioOutline),
-                shadowElevation = 6.dp
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        Icons.Rounded.CenterFocusWeak,
-                        contentDescription = "Exit Focus Mode",
-                        tint = StudioAccentUi,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        "Exit Focus Mode",
-                        color = StudioText,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
+            GlossyPillButton(
+                text = stringResource(R.string.canvas_action_exit_focus),
+                leadingIcon = Icons.Rounded.CenterFocusWeak,
+                style = GlossyStyle.Porcelain,
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                onClick = { isZenMode = false }
+            )
         }
 
         if (showClearConfirmDialog) {
-            AlertDialog(
+            GlossyDialog(
+                title = stringResource(R.string.canvas_clear_title),
+                body = stringResource(R.string.canvas_clear_body),
                 onDismissRequest = { showClearConfirmDialog = false },
-                title = { Text("Clear Canvas?", fontWeight = FontWeight.Bold) },
-                text = { Text("This will clear all strokes on the current layer. You can undo this action.") },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            viewModel.clearCanvas()
-                            showClearConfirmDialog = false
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = StudioAccentUi)
-                    ) {
-                        Text("Clear", color = MaterialTheme.colorScheme.onPrimary)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showClearConfirmDialog = false }) {
-                        Text("Cancel")
+                dismissLabel = stringResource(R.string.common_cancel),
+                confirmLabel = stringResource(R.string.canvas_clear_confirm),
+                confirmStyle = GlossyStyle.DestructiveJewel,
+                onConfirm = {
+                    viewModel.clearCanvas()
+                    showClearConfirmDialog = false
+                }
+            )
+        }
+
+        if (showAppearanceDialog) {
+            GlossyDialog(
+                title = stringResource(R.string.canvas_action_appearance),
+                onDismissRequest = { showAppearanceDialog = false },
+                dismissLabel = stringResource(R.string.common_close),
+                content = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        DrawingoThemeMode.entries.forEach { mode ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (themeMode == mode) StudioAccentSoft else Color.Transparent)
+                                    .selectable(
+                                        selected = themeMode == mode,
+                                        role = Role.RadioButton,
+                                        onClick = {
+                                            onThemeModeChange(mode)
+                                            showAppearanceDialog = false
+                                        }
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(selected = themeMode == mode, onClick = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(mode.label, color = StudioText, style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
                     }
                 }
             )
         }
 
-
-
+        if (showTextPrompt) {
+            var draftText by remember(textPromptInitialValue) { mutableStateOf(textPromptInitialValue) }
+            GlossyDialog(
+                title = if (textPromptInitialValue.isEmpty()) {
+                    stringResource(R.string.text_dialog_title)
+                } else {
+                    stringResource(R.string.text_dialog_edit_title)
+                },
+                onDismissRequest = { viewModel.cancelTextPrompt() },
+                dismissLabel = stringResource(R.string.common_cancel),
+                confirmLabel = stringResource(R.string.common_apply),
+                confirmEnabled = draftText.isNotBlank(),
+                onConfirm = { viewModel.addTextStroke(draftText.trim()) },
+                content = {
+                    OutlinedTextField(
+                        value = draftText,
+                        onValueChange = { if (it.length <= 80) draftText = it },
+                        placeholder = { Text(stringResource(R.string.text_dialog_placeholder)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            )
+        }
 
         AnimatedVisibility(
-            visible = showMenus,
-            enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
-            exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
+            visible = !isZenMode && showAnimationDock,
+            enter = fadeIn(tween(if (reducedMotion) 0 else 180)) + slideInVertically(initialOffsetY = { it }),
+            exit = fadeOut(tween(if (reducedMotion) 0 else 180)) + slideOutVertically(targetOffsetY = { it }),
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .align(Alignment.BottomCenter)
         ) {
-            if (showAnimationDock) {
-                AnimationBottomDock(
-                    currentFrameIndex = currentFrameIndex,
-                    frameCount = layers.maxOfOrNull { it.frames.size } ?: 1,
-                    isPlaying = isPlayingLocalAnimation,
-                    playbackFps = playbackFps,
-                    onionSkinEnabled = onionSkinEnabled,
-                    activePresets = activePresets,
-                    canReplay = replayTimeline.entries.isNotEmpty(),
-                    isReplayPlaying = isDrawingReplayPlaying,
-                    replayProgress = drawingReplayProgress,
-                    onFrameSelect = { viewModel.selectFrame(it) },
-                    onAddFrame = { viewModel.addFrame() },
-                    onDuplicateFrame = { viewModel.duplicateFrame() },
-                    onDeleteFrame = { viewModel.deleteFrame(it) },
-                    onTogglePlayback = { viewModel.toggleLocalPlayback() },
-                    onPlaybackFpsChange = { viewModel.setPlaybackFps(it) },
-                    onToggleOnionSkin = { viewModel.toggleOnionSkin() },
-                    onTogglePreset = { viewModel.toggleQuickMagicPreset(it) },
-                    onClearPresets = { viewModel.clearQuickMagicPresets() },
-                    onToggleReplay = {
-                        if (isDrawingReplayPlaying) {
-                            isDrawingReplayPlaying = false
-                        } else {
-                            isDrawingReplayMode = true
-                            if (drawingReplayProgress >= 1f) drawingReplayProgress = 0f
-                            if (isPlayingLocalAnimation) viewModel.toggleLocalPlayback()
-                            drawingReplayStartedAtMs = System.currentTimeMillis() -
-                                (drawingReplayProgress * replayDurationMs).toLong()
-                            isDrawingReplayPlaying = true
-                        }
-                    },
-                    onReplaySeek = { progress ->
-                        isDrawingReplayMode = true
-                        drawingReplayProgress = progress
-                        if (isDrawingReplayPlaying) {
-                            drawingReplayStartedAtMs = System.currentTimeMillis() -
-                                (progress * replayDurationMs).toLong()
-                        }
-                    },
-                    onResetReplay = {
+            AnimationBottomDock(
+                currentFrameIndex = currentFrameIndex,
+                frameCount = layers.maxOfOrNull { it.frames.size } ?: 1,
+                isPlaying = isPlayingLocalAnimation,
+                playbackFps = playbackFps,
+                onionSkinEnabled = onionSkinEnabled,
+                activePresets = activePresets,
+                canReplay = replayTimeline.entries.isNotEmpty(),
+                isReplayPlaying = isDrawingReplayPlaying,
+                replayProgress = drawingReplayProgress,
+                onFrameSelect = { viewModel.selectFrame(it) },
+                onAddFrame = { viewModel.addFrame() },
+                onDuplicateFrame = { viewModel.duplicateFrame() },
+                onDeleteFrame = { viewModel.deleteFrame(it) },
+                onTogglePlayback = { viewModel.toggleLocalPlayback() },
+                onPlaybackFpsChange = { viewModel.setPlaybackFps(it) },
+                onToggleOnionSkin = { viewModel.toggleOnionSkin() },
+                onTogglePreset = { viewModel.toggleQuickMagicPreset(it) },
+                onClearPresets = { viewModel.clearQuickMagicPresets() },
+                onToggleReplay = {
+                    if (isDrawingReplayPlaying) {
                         isDrawingReplayPlaying = false
-                        isDrawingReplayMode = false
-                        drawingReplayProgress = 0f
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+                    } else {
+                        isDrawingReplayMode = true
+                        if (drawingReplayProgress >= 1f) drawingReplayProgress = 0f
+                        if (isPlayingLocalAnimation) viewModel.toggleLocalPlayback()
+                        drawingReplayStartedAtMs = System.currentTimeMillis() -
+                            (drawingReplayProgress * replayDurationMs).toLong()
+                        isDrawingReplayPlaying = true
+                    }
+                },
+                onReplaySeek = { progress ->
+                    isDrawingReplayMode = true
+                    drawingReplayProgress = progress
+                    if (isDrawingReplayPlaying) {
+                        drawingReplayStartedAtMs = System.currentTimeMillis() -
+                            (progress * replayDurationMs).toLong()
+                    }
+                },
+                onResetReplay = {
+                    isDrawingReplayPlaying = false
+                    isDrawingReplayMode = false
+                    drawingReplayProgress = 0f
+                },
+                onClose = { showAnimationDock = false },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
         if (showPaperStyleMenu) {
-            Dialog(onDismissRequest = { showPaperStyleMenu = false }) {
-                Surface(
-                    modifier = Modifier.width(320.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    color = StudioSurface,
-                    shadowElevation = 8.dp
-                ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Text(
-                            "Paper Style",
-                            color = StudioText,
-                            fontWeight = FontWeight.ExtraBold,
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            CanvasPaperStyle.entries.forEach { style ->
-                                val name = style.name.lowercase().replace("_", " ").replaceFirstChar { it.uppercase() }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(if (style == selectedPaperStyle) StudioAccentSoft else Color.Transparent)
-                                        .clickable {
+            GlossyDialog(
+                title = stringResource(R.string.canvas_action_paper_style),
+                onDismissRequest = { showPaperStyleMenu = false },
+                dismissLabel = stringResource(R.string.common_close),
+                content = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CanvasPaperStyle.entries.forEach { style ->
+                            val labelRes = when (style) {
+                                CanvasPaperStyle.PURE_WHITE -> R.string.paper_pure_white
+                                CanvasPaperStyle.GRID -> R.string.paper_grid
+                                CanvasPaperStyle.RULED -> R.string.paper_ruled
+                                CanvasPaperStyle.KRAFT -> R.string.paper_kraft
+                            }
+                            val isSelected = style == selectedPaperStyle
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (isSelected) StudioAccentSoft else StudioControl)
+                                    .border(
+                                        width = if (isSelected) 1.5.dp else 1.dp,
+                                        color = if (isSelected) StudioAccentUi else StudioOutline,
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                                    .selectable(
+                                        selected = isSelected,
+                                        role = Role.RadioButton,
+                                        onClick = {
                                             viewModel.setPaperStyle(style)
                                             showPaperStyleMenu = false
                                         }
-                                        .padding(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        name,
-                                        fontWeight = if (style == selectedPaperStyle) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (style == selectedPaperStyle) StudioAccentUi else StudioText
+                                    )
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = stringResource(labelRes),
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (isSelected) StudioAccentUi else StudioText
+                                )
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = StudioAccentUi,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
                         }
                     }
                 }
-            }
-        }
-
-        if (showObjectArDialog && arCapturedImageUri != null) {
-            Dialog(
-                onDismissRequest = { showObjectArDialog = false },
-                properties = DialogProperties(usePlatformDefaultWidth = false)
-            ) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    val arViewModel: DrawingoObjectViewModel = viewModel()
-                    val uiState by arViewModel.uiState.collectAsState()
-                    val processor = remember { DrawingoObjectProcessor() }
-                    val coroutineScope = rememberCoroutineScope()
-                    val repository = remember { DefaultDrawingoObjectRepository(DrawingDatabase.getDatabase(context).drawingoObjectDao()) }
-                    val savedObjects by repository.getAllObjects().collectAsState(initial = emptyList())
-                    var retryTrigger by remember { mutableIntStateOf(0) }
-                    var useAutoAi by remember { mutableStateOf(false) }
-
-                    fun saveAndLoadCutout(cutout: Bitmap) {
-                        coroutineScope.launch {
-                            val fileName = "cutout_${System.currentTimeMillis()}.png"
-                            val savedPath = repository.saveCutoutBitmap(context, cutout, fileName)
-                            val entity = DrawingoObjectEntity(
-                                projectId = viewModel.currentProjectId.value ?: 0L,
-                                originalImagePath = arCapturedImageUri?.toString().orEmpty(),
-                                cutoutImagePath = savedPath
-                            )
-                            repository.saveObject(entity)
-                            arViewModel.loadCutout(cutout)
-                        }
-                    }
-
-                    val capturedBitmap = remember(arCapturedImageUri) {
-                        try {
-                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
-                                val source = android.graphics.ImageDecoder.createSource(context.contentResolver, arCapturedImageUri!!)
-                                android.graphics.ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
-                                    decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
-                                    decoder.isMutableRequired = true
-                                }
-                            } else {
-                                @Suppress("DEPRECATION")
-                                android.provider.MediaStore.Images.Media.getBitmap(context.contentResolver, arCapturedImageUri)
-                            }
-                        } catch (e: Exception) {
-                            null
-                        }
-                    }
-
-                    LaunchedEffect(useAutoAi, retryTrigger) {
-                        if (useAutoAi && capturedBitmap != null) {
-                            arViewModel.setLoading()
-                            val result = processor.processAndCrop(capturedBitmap)
-                            if (result.isSuccess) {
-                                saveAndLoadCutout(result.getOrNull()!!)
-                            } else {
-                                val errorMsg = result.exceptionOrNull()?.message ?: "Failed to process image"
-                                arViewModel.setError(errorMsg)
-                            }
-                        }
-                    }
-
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        var showArCameraScreen by remember { mutableStateOf(false) }
-                        var isHarmonized by remember { mutableStateOf(true) }
-
-                        if (uiState is DrawingoObjectUiState.Ready) {
-                            val readyState = uiState as DrawingoObjectUiState.Ready
-
-                            if (showArCameraScreen) {
-                                DrawingoArCameraScreen(
-                                    cutoutBitmap = readyState.cutoutBitmap,
-                                    selectedMotion = readyState.selectedMotion,
-                                    onClose = { showArCameraScreen = false },
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                DrawingoObjectCanvasOverlay(
-                                    uiState = readyState,
-                                    onStrokeDrawn = { arViewModel.addStroke(it) },
-                                    isHarmonized = isHarmonized,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-
-                                DrawingoObjectDockControls(
-                                    selectedMotion = readyState.selectedMotion,
-                                    onMotionSelected = { arViewModel.applyMagicMotion(it) },
-                                    modifier = Modifier.align(Alignment.BottomCenter)
-                                )
-
-                                var showStickerTray by remember { mutableStateOf(false) }
-
-                                Column(
-                                    modifier = Modifier
-                                        .align(Alignment.TopCenter)
-                                        .fillMaxWidth()
-                                        .statusBarsPadding()
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        OutlinedButton(
-                                            onClick = { useAutoAi = false; arViewModel.setLoading() },
-                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                                            shape = RoundedCornerShape(20.dp)
-                                        ) {
-                                            Text("Retry 🔄")
-                                        }
-
-                                        OutlinedButton(
-                                            onClick = { isHarmonized = !isHarmonized },
-                                            colors = ButtonDefaults.outlinedButtonColors(
-                                                contentColor = if (isHarmonized) MaterialTheme.colorScheme.tertiary else Color.LightGray
-                                            ),
-                                            shape = RoundedCornerShape(20.dp)
-                                        ) {
-                                            Text(if (isHarmonized) "✨ Harmonized" else "✨ Harmonize")
-                                        }
-
-                                        OutlinedButton(
-                                            onClick = { showStickerTray = !showStickerTray },
-                                            colors = ButtonDefaults.outlinedButtonColors(
-                                                contentColor = if (showStickerTray) MaterialTheme.colorScheme.primary else Color.White
-                                            ),
-                                            shape = RoundedCornerShape(20.dp)
-                                        ) {
-                                            Text("Stickers 🖼️")
-                                        }
-
-                                        Button(
-                                            onClick = { showArCameraScreen = true },
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = MaterialTheme.colorScheme.tertiary,
-                                                contentColor = MaterialTheme.colorScheme.onTertiary
-                                            ),
-                                            shape = RoundedCornerShape(20.dp)
-                                        ) {
-                                            Text("Place 🌐")
-                                        }
-
-                                        Button(
-                                            onClick = { showObjectArDialog = false },
-                                            shape = RoundedCornerShape(20.dp)
-                                        ) {
-                                            Text("Done")
-                                        }
-                                    }
-
-                                    AnimatedVisibility(visible = showStickerTray) {
-                                        StickerLibraryTray(
-                                            savedObjects = savedObjects,
-                                            onStickerSelected = { bitmap ->
-                                                arViewModel.loadCutout(bitmap)
-                                                showStickerTray = false
-                                            },
-                                            onAddNewStickerClick = launchArCameraFlow,
-                                            onDeleteStickerClick = { entity ->
-                                                coroutineScope.launch { repository.deleteObject(entity) }
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        } else if (useAutoAi && capturedBitmap != null) {
-                            MultiSubjectPickerOverlay(
-                                capturedBitmap = capturedBitmap,
-                                onCutoutReady = { saveAndLoadCutout(it) },
-                                onLassoRequested = { useAutoAi = false },
-                                onCancel = { showObjectArDialog = false }
-                            )
-                        } else if (capturedBitmap != null) {
-                            LassoSelectionOverlay(
-                                capturedBitmap = capturedBitmap,
-                                onObjectSelected = { saveAndLoadCutout(it) },
-                                onAutoAiRequested = { useAutoAi = true },
-                                onCancel = { showObjectArDialog = false }
-                            )
-                        } else {
-                            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                        }
-                    }
-                }
-            }
+            )
         }
 
         if (showLayersMenu) {
@@ -1020,1505 +842,25 @@ fun DrawingCanvas(
     }
 }
 
-@Composable
-fun TopKeepBar(
-    canUndo: Boolean,
-    canRedo: Boolean,
-    isAnimationDockVisible: Boolean = false,
-    onToggleAnimationDock: () -> Unit = {},
-    onUndo: () -> Unit,
-    onRedo: () -> Unit,
-    onClear: () -> Unit,
-    onHideMenuClick: () -> Unit,
-    onZenModeClick: () -> Unit = {},
-    onObjectArClick: () -> Unit = {},
-    onLayersClick: () -> Unit,
-    onPaperStyleClick: () -> Unit,
-    onSaveEditableProject: () -> Unit = {},
-    onExportClick: (String) -> Unit,
-    onGalleryClick: () -> Unit,
-    viewModel: DrawingViewModel,
-    modifier: Modifier = Modifier,
-    themeMode: DrawingoThemeMode = DrawingoThemeMode.SYSTEM,
-    onThemeModeChange: (DrawingoThemeMode) -> Unit = {},
-    toolCaddyOnLeft: Boolean = false,
-    onToggleToolCaddySide: () -> Unit = {},
-    onPassportPhotoClick: () -> Unit = {}
-) {
-    var actionsExpanded by remember { mutableStateOf(false) }
-    var showClearConfirmation by remember { mutableStateOf(false) }
-    var showAppearanceDialog by remember { mutableStateOf(false) }
-    val symmetryMode by viewModel.symmetryMode.collectAsState()
-    val currentProjectId by viewModel.currentProjectId.collectAsState()
-    val saveStatus by viewModel.projectSaveStatus.collectAsState()
-
-    Row(
-        modifier = modifier
-            .horizontalScroll(rememberScrollState())
-            .clip(RoundedCornerShape(24.dp))
-            .background(StudioSurface)
-            .border(1.dp, StudioOutline, RoundedCornerShape(24.dp))
-            .padding(horizontal = 6.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        CompactAction(Icons.Rounded.Close, "Hide menus", size = 40.dp, onClick = onHideMenuClick)
-        CompactAction(Icons.Rounded.Image, "Gallery", size = 40.dp, onClick = onGalleryClick)
-        CompactAction(
-            icon = Icons.Rounded.ViewInAr,
-            label = "Object AR",
-            size = 40.dp,
-            onClick = onObjectArClick
-        )
-        CompactAction(
-            icon = Icons.Rounded.AutoAwesome,
-            label = "Animation",
-            selected = isAnimationDockVisible,
-            size = 40.dp,
-            onClick = onToggleAnimationDock
-        )
-        CompactAction(Icons.AutoMirrored.Rounded.Undo, "Undo", enabled = canUndo, size = 40.dp, onClick = onUndo)
-        CompactAction(Icons.AutoMirrored.Rounded.Redo, "Redo", enabled = canRedo, size = 40.dp, onClick = onRedo)
-        CompactAction(Icons.Rounded.Delete, "Clear drawing", size = 40.dp, onClick = { showClearConfirmation = true })
-        Box {
-            CompactAction(Icons.Rounded.MoreVert, "More actions", size = 40.dp, onClick = { actionsExpanded = true })
-            DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
-                DropdownMenuItem(
-                    text = { Text("Object AR") },
-                    leadingIcon = { Icon(Icons.Rounded.ViewInAr, contentDescription = null) },
-                    onClick = { actionsExpanded = false; onObjectArClick() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Focus mode") },
-                    leadingIcon = { Icon(Icons.Rounded.CenterFocusWeak, contentDescription = null) },
-                    onClick = { actionsExpanded = false; onZenModeClick() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Layers") },
-                    leadingIcon = { Icon(Icons.Rounded.Layers, contentDescription = null) },
-                    onClick = { actionsExpanded = false; onLayersClick() }
-                )
-                DropdownMenuItem(
-                    text = { Text(if (symmetryMode == com.example.drawingo.model.SymmetryMode.NONE) "Turn symmetry on" else "Change symmetry") },
-                    leadingIcon = { Icon(Icons.Rounded.Flip, contentDescription = null) },
-                    onClick = { actionsExpanded = false; viewModel.toggleSymmetryMode() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Paper style") },
-                    onClick = { actionsExpanded = false; onPaperStyleClick() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Appearance: ${themeMode.label}") },
-                    onClick = {
-                        actionsExpanded = false
-                        showAppearanceDialog = true
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Move tool caddy to ${if (toolCaddyOnLeft) "right" else "left"}") },
-                    leadingIcon = { Icon(Icons.Rounded.SwapHoriz, contentDescription = null) },
-                    onClick = {
-                        actionsExpanded = false
-                        onToggleToolCaddySide()
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Save editable project") },
-                    leadingIcon = { Icon(Icons.Rounded.Save, contentDescription = null) },
-                    onClick = { actionsExpanded = false; onSaveEditableProject() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Passport photo generator") },
-                    leadingIcon = { Icon(Icons.Rounded.Badge, contentDescription = null) },
-                    onClick = { actionsExpanded = false; onPassportPhotoClick() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Save as PNG") },
-                    onClick = { actionsExpanded = false; onExportClick("PNG") }
-                )
-                DropdownMenuItem(
-                    text = { Text("Save as JPEG") },
-                    onClick = { actionsExpanded = false; onExportClick("JPEG") }
-                )
-            }
-        }
-        if (currentProjectId != null || saveStatus != DrawingViewModel.ProjectSaveStatus.SAVED) {
-            Row(
-                modifier = Modifier.padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                when (saveStatus) {
-                    DrawingViewModel.ProjectSaveStatus.SAVING -> CircularProgressIndicator(
-                        modifier = Modifier.size(14.dp),
-                        color = StudioAccentUi,
-                        strokeWidth = 2.dp
-                    )
-                    DrawingViewModel.ProjectSaveStatus.SAVED -> Icon(
-                        Icons.Rounded.Check,
-                        contentDescription = null,
-                        tint = StudioAccentUi,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    DrawingViewModel.ProjectSaveStatus.FAILED -> Icon(
-                        Icons.Rounded.ErrorOutline,
-                        contentDescription = null,
-                        tint = Color(0xFFB3261E),
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
-                Text(
-                    text = when (saveStatus) {
-                        DrawingViewModel.ProjectSaveStatus.SAVING -> "Saving"
-                        DrawingViewModel.ProjectSaveStatus.SAVED -> "Saved"
-                        DrawingViewModel.ProjectSaveStatus.FAILED -> "Save failed"
-                    },
-                    color = if (saveStatus == DrawingViewModel.ProjectSaveStatus.FAILED) Color(0xFFB3261E) else StudioMutedText,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-        }
-    }
-
-    if (showAppearanceDialog) {
-        AlertDialog(
-            onDismissRequest = { showAppearanceDialog = false },
-            title = { Text("Appearance") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    DrawingoThemeMode.values().forEach { mode ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable {
-                                    onThemeModeChange(mode)
-                                    showAppearanceDialog = false
-                                }
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = themeMode == mode,
-                                onClick = {
-                                    onThemeModeChange(mode)
-                                    showAppearanceDialog = false
-                                }
-                            )
-                            Text(mode.label, color = StudioText)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showAppearanceDialog = false }) {
-                    Text("Close")
-                }
-            },
-            containerColor = StudioSurface,
-            titleContentColor = StudioText,
-            textContentColor = StudioText
-        )
-    }
-
-    if (showClearConfirmation) {
-        Dialog(onDismissRequest = { showClearConfirmation = false }) {
-            Surface(
-                modifier = Modifier.width(320.dp),
-                shape = RoundedCornerShape(24.dp),
-                color = StudioSurface,
-                shadowElevation = 8.dp
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        "Start a fresh picture?",
-                        color = StudioText,
-                        fontWeight = FontWeight.ExtraBold,
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        "Your drawing will be cleared from the canvas.",
-                        color = StudioMutedText,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Button(
-                            onClick = { showClearConfirmation = false },
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(
-                            containerColor = StudioControl,
-                            contentColor = StudioText
-                            ),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                        ) { Text("Keep drawing", fontWeight = FontWeight.Bold) }
-                        Button(
-                            onClick = {
-                                showClearConfirmation = false
-                                onClear()
-                            },
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = StudioAccentUi,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
-                            ),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                        ) { Text("Clear drawing", fontWeight = FontWeight.Bold) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CompactAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    enabled: Boolean = true,
-    selected: Boolean = false,
-    size: Dp = 44.dp,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(when { selected -> StudioAccentSoft; enabled -> StudioControl; else -> StudioControl.copy(alpha = 0.6f) })
-            .clickable(enabled = enabled, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = when { selected -> StudioAccentUi; enabled -> StudioText; else -> StudioMutedText },
-            modifier = Modifier.size(20.dp)
-        )
-    }
-}
-
-@Composable
-fun EraserIcon(
-    tint: Color,
-    modifier: Modifier = Modifier
-) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        withTransform({
-            rotate(degrees = -30f, pivot = Offset(w * 0.5f, h * 0.5f))
-        }) {
-            val corner = 2.dp.toPx()
-            val left = w * 0.22f
-            val rectWidth = w * 0.56f
-            // Eraser rubber tip
-            drawRoundRect(
-                color = tint,
-                topLeft = Offset(left, h * 0.12f),
-                size = Size(rectWidth, h * 0.36f),
-                cornerRadius = CornerRadius(corner, corner)
-            )
-            // Sleeve holder
-            drawRoundRect(
-                color = tint.copy(alpha = 0.52f),
-                topLeft = Offset(left, h * 0.48f),
-                size = Size(rectWidth, h * 0.40f),
-                cornerRadius = CornerRadius(corner, corner)
-            )
-            // Accent stripe
-            drawLine(
-                color = tint,
-                start = Offset(left, h * 0.62f),
-                end = Offset(left + rectWidth, h * 0.62f),
-                strokeWidth = 1.5.dp.toPx()
-            )
-        }
-    }
-}
-
-@Composable
-private fun EraserPopoverCard(
-    selectedEraserWidth: Float,
-    onEraserWidthSelected: (Float) -> Unit,
-    onClearCanvasRequested: () -> Unit
-) {
-    Surface(
-        modifier = Modifier.width(260.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = StudioSurface,
-        shadowElevation = 8.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, StudioOutline)
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "Eraser Size",
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 13.sp,
-                    color = StudioText
-                )
-                Text(
-                    "${selectedEraserWidth.toInt()} px",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
-                    color = StudioMutedText
-                )
-            }
-
-            // Live Circle Preview + Slider
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(StudioControl),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size((selectedEraserWidth * 0.28f).coerceIn(8f, 38f).dp)
-                            .clip(CircleShape)
-                            .border(1.5.dp, StudioAccentUi, CircleShape)
-                            .background(Color(0x1E000000))
-                    )
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Slider(
-                    value = selectedEraserWidth,
-                    onValueChange = onEraserWidthSelected,
-                    valueRange = 20f..200f,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            // Quick Presets Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                listOf(30f to "S", 70f to "M", 120f to "L", 180f to "XL").forEach { (size, label) ->
-                    val isSelected = kotlin.math.abs(selectedEraserWidth - size) < 10f
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (isSelected) ActiveToolHighlight else StudioControl)
-                            .clickable { onEraserWidthSelected(size) }
-                            .padding(vertical = 6.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            label,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isSelected) StudioAccentUi else StudioText
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(2.dp))
-
-            // Clear Canvas button
-            Button(
-                onClick = onClearCanvasRequested,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFEE2E2)),
-                shape = RoundedCornerShape(12.dp),
-                contentPadding = PaddingValues(vertical = 8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(
-                    Icons.Rounded.DeleteSweep,
-                    contentDescription = null,
-                    tint = Color(0xFFDC2626),
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    "Clear Canvas",
-                    color = Color(0xFFDC2626),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun LiveStrokePreview(
-    tool: DrawingTool,
-    strokeWidth: Float,
-    color: Color,
-    modifier: Modifier = Modifier,
-    previewSize: Dp = 48.dp
-) {
-    Canvas(
-        modifier = modifier
-            .size(previewSize)
-            .clip(RoundedCornerShape(12.dp))
-            .background(StudioControl)
-            .border(1.dp, StudioOutline, RoundedCornerShape(12.dp))
-    ) {
-        val points = listOf(
-            Offset(size.width * 0.12f, size.height * 0.62f),
-            Offset(size.width * 0.32f, size.height * 0.34f),
-            Offset(size.width * 0.52f, size.height * 0.64f),
-            Offset(size.width * 0.72f, size.height * 0.36f),
-            Offset(size.width * 0.88f, size.height * 0.52f)
-        )
-        val sampleWidth = strokeWidth.coerceIn(2.dp.toPx(), 12.dp.toPx())
-        val sampleStroke = DrawnStroke(
-            id = 7L,
-            color = color,
-            strokeWidth = sampleWidth,
-            alpha = if (tool == DrawingTool.WATERCOLOR) 0.68f else 1f,
-            tool = tool,
-            points = points
-        )
-
-        when (tool) {
-            DrawingTool.WATERCOLOR -> WatercolorRenderer.draw(drawContext.canvas.nativeCanvas, sampleStroke)
-            DrawingTool.CRAYON -> CrayonRenderer.drawCrayonStroke(drawContext.canvas.nativeCanvas, sampleStroke)
-            DrawingTool.SPRAY -> SprayRenderer.draw(drawContext.canvas.nativeCanvas, sampleStroke)
-            DrawingTool.FILL -> drawCircle(color.copy(alpha = 0.78f), radius = size.minDimension * 0.27f)
-            DrawingTool.ERASER -> {
-                val path = Path().apply {
-                    moveTo(points.first().x, points.first().y)
-                    points.drop(1).forEach { lineTo(it.x, it.y) }
-                }
-                drawPath(path, Color.White, style = Stroke(sampleWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            }
-            DrawingTool.LASSO -> {
-                val path = Path().apply {
-                    moveTo(points.first().x, points.first().y)
-                    points.drop(1).forEach { lineTo(it.x, it.y) }
-                }
-                drawPath(
-                    path,
-                    StudioAccent,
-                    style = Stroke(
-                        width = sampleWidth.coerceAtMost(2.dp.toPx()),
-                        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
-                            floatArrayOf(4.dp.toPx(), 3.dp.toPx())
-                        )
-                    )
-                )
-            }
-            DrawingTool.TEXT -> {
-                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                    this.color = color.toArgb()
-                    textSize = size.height * 0.48f
-                    typeface = android.graphics.Typeface.DEFAULT_BOLD
-                    textAlign = android.graphics.Paint.Align.CENTER
-                }
-                drawContext.canvas.nativeCanvas.drawText("Aa", size.width / 2f, size.height * 0.68f, paint)
-            }
-            else -> {
-                val path = Path().apply {
-                    moveTo(points.first().x, points.first().y)
-                    points.drop(1).forEach { lineTo(it.x, it.y) }
-                }
-                val width = if (tool == DrawingTool.BRUSH) sampleWidth * 1.8f else sampleWidth
-                drawPath(path, color.copy(alpha = if (tool == DrawingTool.BRUSH) 0.85f else 1f), style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            }
-        }
-    }
-}
-
-@Composable
-private fun RecentToolCaddy(
-    tools: List<DrawingTool>,
-    selectedTool: DrawingTool,
-    isExpanded: Boolean,
-    onToggleExpanded: () -> Unit,
-    onToolSelected: (DrawingTool) -> Unit,
-    isOnLeft: Boolean,
-    onDrag: (Offset) -> Unit,
-    onDragFinished: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val currentOnDrag by rememberUpdatedState(onDrag)
-    val currentOnDragFinished by rememberUpdatedState(onDragFinished)
-    val dragModifier = Modifier.pointerInput(Unit) {
-        detectDragGestures(
-            onDragEnd = { currentOnDragFinished() },
-            onDragCancel = { currentOnDragFinished() },
-            onDrag = { change, dragAmount ->
-                change.consume()
-                currentOnDrag(dragAmount)
-            }
-        )
-    }
-    Box(modifier = modifier.width(68.dp).height(196.dp), contentAlignment = Alignment.Center) {
-        if (isExpanded) {
-            Surface(
-                modifier = Modifier
-                    .shadow(8.dp, RoundedCornerShape(28.dp))
-                    .then(dragModifier)
-                    .semantics { contentDescription = "Recent tools; drag to move" },
-                shape = RoundedCornerShape(28.dp),
-                color = StudioSurface,
-                border = BorderStroke(1.dp, StudioOutline)
-            ) {
-                Column(
-                    modifier = Modifier.padding(5.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    tools.take(3).forEach { tool ->
-                val selected = selectedTool == tool
-                val icon = when (tool) {
-                    DrawingTool.PEN -> Icons.Rounded.Edit
-                    DrawingTool.BRUSH -> Icons.Rounded.Brush
-                    DrawingTool.WATERCOLOR -> Icons.Rounded.WaterDrop
-                    DrawingTool.CRAYON -> Icons.Rounded.Draw
-                    DrawingTool.SPRAY -> Icons.Rounded.Grain
-                    DrawingTool.FILL -> Icons.Rounded.FormatColorFill
-                    DrawingTool.ERASER -> Icons.Rounded.AutoFixOff
-                    DrawingTool.TEXT -> Icons.Rounded.TextFields
-                    DrawingTool.LASSO -> Icons.Rounded.SelectAll
-                }
-                val label = when (tool) {
-                    DrawingTool.PEN -> "Pen"
-                    DrawingTool.BRUSH -> "Brush"
-                    DrawingTool.WATERCOLOR -> "Watercolor"
-                    DrawingTool.CRAYON -> "Crayon"
-                    DrawingTool.SPRAY -> "Spray"
-                    DrawingTool.FILL -> "Fill"
-                    DrawingTool.ERASER -> "Eraser"
-                    DrawingTool.TEXT -> "Text"
-                    DrawingTool.LASSO -> "Select"
-                }
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(if (selected) StudioAccentSoft else StudioControl)
-                        .border(
-                            width = if (selected) 1.5.dp else 1.dp,
-                            color = if (selected) StudioAccentUi else StudioOutline,
-                            shape = CircleShape
-                        )
-                        .clickable { onToolSelected(tool) }
-                        .semantics {
-                            contentDescription = if (selected) "$label tool, selected" else "$label tool"
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = if (selected) StudioAccentUi else StudioText,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                    }
-                    Box(
-                        modifier = Modifier.size(48.dp, 28.dp).clip(CircleShape)
-                            .clickable(onClick = onToggleExpanded)
-                            .semantics { contentDescription = "Hide recent tools" },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (isOnLeft) Icons.Rounded.ChevronLeft else Icons.Rounded.ChevronRight,
-                            contentDescription = null,
-                            tint = StudioMutedText,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-            }
-        } else {
-            Surface(
-                modifier = Modifier
-                    .align(if (isOnLeft) Alignment.CenterStart else Alignment.CenterEnd)
-                    .size(width = 24.dp, height = 64.dp)
-                    .shadow(8.dp, RoundedCornerShape(16.dp))
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(StudioSurface)
-                    .border(1.dp, StudioOutline, RoundedCornerShape(16.dp))
-                    .clickable(onClick = onToggleExpanded)
-                    .then(dragModifier)
-                    .semantics { contentDescription = "Show recent tools; drag to move" },
-                color = StudioSurface,
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = if (isOnLeft) Icons.Rounded.ChevronRight else Icons.Rounded.ChevronLeft,
-                        contentDescription = null,
-                        tint = StudioMutedText,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StudioToolDock(
-    selectedTool: DrawingTool,
-    selectedStrokeWidth: Float,
-    selectedEraserWidth: Float,
-    selectedColor: Color,
-    isExpanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
-    onColorSelected: (Color) -> Unit,
-    onToolSelected: (DrawingTool) -> Unit,
-    onStrokeWidthSelected: (Float) -> Unit,
-    onEraserWidthSelected: (Float) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var showColorMixer by remember { mutableStateOf(false) }
-    if (showColorMixer) {
-        ColorMixerDialog(
-            initialColor = selectedColor,
-            onColorMixed = { onColorSelected(it); showColorMixer = false },
-            onDismiss = { showColorMixer = false }
-        )
-    }
-
-    Surface(
-        modifier = modifier
-            .shadow(12.dp, RoundedCornerShape(24.dp)),
-        shape = RoundedCornerShape(24.dp),
-        color = StudioSurface,
-        border = BorderStroke(1.dp, StudioOutline)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            DrawerHandle(isExpanded, onExpandedChange)
-            // This row remains anchored directly below the drawer handle in both states.
-            PrimaryColorRow(selectedColor, onColorSelected)
-
-            if (isExpanded) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp, bottom = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ColorSwatchRow(
-                        colors = DrawingoPalette.grid.drop(1).flatten(),
-                        selectedColor = selectedColor,
-                        onColorSelected = onColorSelected,
-                        firstColorIndex = 8,
-                        horizontalScrollable = true
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        listOf(
-                            Triple(DrawingTool.PEN, Icons.Rounded.Edit, "Pen"),
-                            Triple(DrawingTool.BRUSH, Icons.Rounded.Brush, "Brush"),
-                            Triple(DrawingTool.WATERCOLOR, Icons.Rounded.WaterDrop, "Watercolor"),
-                            Triple(DrawingTool.CRAYON, Icons.Rounded.Draw, "Crayon"),
-                            Triple(DrawingTool.SPRAY, Icons.Rounded.Grain, "Spray"),
-                            Triple(DrawingTool.FILL, Icons.Rounded.FormatColorFill, "Fill"),
-                            Triple(DrawingTool.ERASER, Icons.Rounded.AutoFixOff, "Eraser"),
-                            Triple(DrawingTool.LASSO, Icons.Rounded.SelectAll, "Select")
-                        ).forEach { (tool, icon, label) ->
-                            val selected = selectedTool == tool
-                            val hasMaterialPreview = tool in setOf(
-                                DrawingTool.PEN,
-                                DrawingTool.BRUSH,
-                                DrawingTool.WATERCOLOR,
-                                DrawingTool.CRAYON,
-                                DrawingTool.SPRAY
-                            )
-                            Column(
-                                modifier = Modifier
-                                    .width(68.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (selected) StudioAccentSoft else StudioControl)
-                                    .border(
-                                        width = 1.dp,
-                                        color = if (selected) StudioAccentUi.copy(alpha = 0.55f) else StudioOutline,
-                                        shape = RoundedCornerShape(12.dp)
-                                    )
-                                    .clickable { onToolSelected(tool) }
-                                    .semantics { contentDescription = "$label tool" }
-                                    .padding(vertical = 7.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                if (hasMaterialPreview) {
-                                    LiveStrokePreview(
-                                        tool = tool,
-                                        strokeWidth = selectedStrokeWidth,
-                                        color = selectedColor,
-                                        previewSize = 34.dp
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = icon,
-                                        contentDescription = null,
-                                        tint = if (selected) StudioAccentUi else StudioText,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                                Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = StudioText, maxLines = 1)
-                            }
-                        }
-                    }
-
-                    if (selectedTool != DrawingTool.LASSO) {
-                        val eraserSelected = selectedTool == DrawingTool.ERASER
-                        val size = if (eraserSelected) selectedEraserWidth else selectedStrokeWidth
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(if (eraserSelected) "Eraser size" else "Stroke size", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = StudioText)
-                            Text("${size.toInt()} px", fontWeight = FontWeight.Medium, fontSize = 12.sp, color = StudioMutedText)
-                        }
-                        StrokeSizeRow(
-                            selectedStrokeWidth = size,
-                            selectedTool = selectedTool,
-                            selectedColor = selectedColor,
-                            valueRange = if (eraserSelected) 20f..200f else 6f..160f,
-                            onWidthSelected = { if (eraserSelected) onEraserWidthSelected(it) else onStrokeWidthSelected(it) }
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.End)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(StudioControl)
-                            .clickable { showColorMixer = true }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(Icons.Rounded.Colorize, contentDescription = null, tint = StudioText, modifier = Modifier.size(16.dp))
-                        Text("Mix a color", fontWeight = FontWeight.SemiBold, color = StudioText, fontSize = 11.sp)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ToolsPopoverCard(
-    selectedTool: DrawingTool,
-    selectedStrokeWidth: Float,
-    selectedColor: Color,
-    onToolSelected: (DrawingTool) -> Unit,
-    onStrokeWidthSelected: (Float) -> Unit
-) {
-    val tools = listOf(
-        Triple(DrawingTool.PEN, Icons.Rounded.Edit, "Pen"),
-        Triple(DrawingTool.BRUSH, Icons.Rounded.Brush, "Brush"),
-        Triple(DrawingTool.WATERCOLOR, Icons.Rounded.WaterDrop, "Watercolor"),
-        Triple(DrawingTool.CRAYON, Icons.Rounded.Draw, "Crayon"),
-        Triple(DrawingTool.SPRAY, Icons.Rounded.Grain, "Spray"),
-        Triple(DrawingTool.FILL, Icons.Rounded.FormatColorFill, "Fill"),
-        Triple(DrawingTool.LASSO, Icons.Rounded.SelectAll, "Lasso")
-    )
-
-    Surface(
-        modifier = Modifier.width(290.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = StudioSurface,
-        shadowElevation = 8.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, StudioOutline)
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                "Drawing Tools",
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 13.sp,
-                color = StudioText
-            )
-
-            // Tools Row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                tools.forEach { (tool, icon, label) ->
-                    val isSelected = selectedTool == tool
-                    Column(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (isSelected) ActiveToolHighlight else StudioControl)
-                            .clickable { onToolSelected(tool) }
-                            .padding(horizontal = 8.dp, vertical = 7.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Icon(
-                            icon,
-                            contentDescription = label,
-                            tint = if (isSelected) StudioAccentUi else StudioText,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            label,
-                            color = StudioText,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(2.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "Brush Size",
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 12.sp,
-                    color = StudioText
-                )
-                Text(
-                    "${selectedStrokeWidth.toInt()} px",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
-                    color = StudioMutedText
-                )
-            }
-
-            // Live Circle Preview + Slider
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                LiveStrokePreview(
-                    tool = selectedTool,
-                    strokeWidth = selectedStrokeWidth,
-                    color = selectedColor
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Slider(
-                    value = selectedStrokeWidth,
-                    onValueChange = onStrokeWidthSelected,
-                    valueRange = 4f..80f,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            // Quick Preset Sizes Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                listOf(6f to "Fine", 14f to "Medium", 28f to "Thick", 50f to "Broad").forEach { (size, label) ->
-                    val isSelected = kotlin.math.abs(selectedStrokeWidth - size) < 4f
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (isSelected) ActiveToolHighlight else StudioControl)
-                            .clickable { onStrokeWidthSelected(size) }
-                            .padding(vertical = 5.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            label,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isSelected) StudioAccentUi else StudioText
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun FloatingToolRail(
-    selectedTool: DrawingTool,
-    selectedStrokeWidth: Float,
-    selectedEraserWidth: Float,
-    selectedColor: Color,
-    isToolsExpanded: Boolean,
-    isEraserExpanded: Boolean,
-    isLeftHanded: Boolean,
-    onToggleToolsExpanded: () -> Unit,
-    onToggleEraser: () -> Unit,
-    onLongPressEraser: () -> Unit,
-    onToolSelected: (DrawingTool) -> Unit,
-    onStrokeWidthSelected: (Float) -> Unit,
-    onEraserWidthSelected: (Float) -> Unit,
-    onClearCanvasRequested: () -> Unit,
-    onToggleHandedness: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val isEraserActive = selectedTool == DrawingTool.ERASER
-    val isToolActive = !isEraserActive
-
-    val currentIcon = when (selectedTool) {
-        DrawingTool.PEN -> Icons.Rounded.Edit
-        DrawingTool.BRUSH -> Icons.Rounded.Brush
-        DrawingTool.WATERCOLOR -> Icons.Rounded.WaterDrop
-        DrawingTool.CRAYON -> Icons.Rounded.Draw
-        DrawingTool.SPRAY -> Icons.Rounded.Grain
-        DrawingTool.FILL -> Icons.Rounded.FormatColorFill
-        DrawingTool.TEXT -> Icons.Rounded.TextFields
-        DrawingTool.LASSO -> Icons.Rounded.SelectAll
-        DrawingTool.ERASER -> Icons.Rounded.Brush
-    }
-    val toolLabel = when (selectedTool) {
-        DrawingTool.PEN -> "Pen"
-        DrawingTool.BRUSH -> "Brush"
-        DrawingTool.WATERCOLOR -> "Water"
-        DrawingTool.CRAYON -> "Crayon"
-        DrawingTool.SPRAY -> "Spray"
-        DrawingTool.FILL -> "Fill"
-        DrawingTool.TEXT -> "Text"
-        DrawingTool.LASSO -> "Lasso"
-        DrawingTool.ERASER -> "Tools"
-    }
-
-    Box(modifier = modifier) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            val popoversComposable: @Composable () -> Unit = {
-                Box {
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = isEraserExpanded,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut()
-                    ) {
-                        EraserPopoverCard(
-                            selectedEraserWidth = selectedEraserWidth,
-                            onEraserWidthSelected = onEraserWidthSelected,
-                            onClearCanvasRequested = onClearCanvasRequested
-                        )
-                    }
-
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = isToolsExpanded,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut()
-                    ) {
-                        ToolsPopoverCard(
-                            selectedTool = selectedTool,
-                            selectedStrokeWidth = selectedStrokeWidth,
-                            selectedColor = selectedColor,
-                            onToolSelected = onToolSelected,
-                            onStrokeWidthSelected = onStrokeWidthSelected
-                        )
-                    }
-                }
-            }
-
-            val railButtonsComposable: @Composable () -> Unit = {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    // 1. Eraser Button (FIRST / TOP)
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(50.dp)
-                                .shadow(4.dp, CircleShape)
-                                .clip(CircleShape)
-                                .background(if (isEraserActive) ActiveToolHighlight else StudioSurface)
-                                .border(
-                                    if (isEraserActive) 2.dp else 1.2.dp,
-                                    if (isEraserActive) StudioAccentUi else StudioOutline,
-                                    CircleShape
-                                )
-                                .pointerInput(Unit) {
-                                    detectTapGestures(
-                                        onTap = { onToggleEraser() },
-                                        onLongPress = { onLongPressEraser() }
-                                    )
-                                }
-                                .semantics { contentDescription = "Eraser tool. Tap to toggle, long-press for size." },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            EraserIcon(
-                                tint = if (isEraserActive) StudioAccentUi else StudioText,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        Text(
-                            "Eraser",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = StudioText
-                        )
-                    }
-
-                    // 2. Tools Button (SECOND / BOTTOM)
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(50.dp)
-                                .shadow(4.dp, CircleShape)
-                                .clip(CircleShape)
-                                .background(if (isToolActive) StudioSurface else StudioControl)
-                                .border(
-                                    if (isToolActive) 1.8.dp else 1.dp,
-                                    if (isToolActive) StudioAccentUi else StudioOutline,
-                                    CircleShape
-                                )
-                                .pointerInput(Unit) {
-                                    detectTapGestures(
-                                        onTap = { onToggleToolsExpanded() }
-                                    )
-                                }
-                                .semantics { contentDescription = "Drawing tools" },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = currentIcon,
-                                contentDescription = toolLabel,
-                                tint = if (isToolActive) StudioAccentUi else StudioMutedText,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        Text(
-                            toolLabel,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isToolActive) StudioText else StudioMutedText
-                        )
-                    }
-
-                    // 3. Handedness Toggle Icon
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .shadow(2.dp, CircleShape)
-                            .clip(CircleShape)
-                            .background(StudioSurface)
-                            .border(1.dp, StudioOutline, CircleShape)
-                            .clickable { onToggleHandedness() }
-                            .semantics { contentDescription = "Switch controls to ${if (isLeftHanded) "right" else "left"} side" },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SwapHoriz,
-                            contentDescription = null,
-                            tint = StudioMutedText,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            }
-
-            if (isLeftHanded) {
-                // Rail on left: buttons on left, popover opens to right
-                railButtonsComposable()
-                popoversComposable()
-            } else {
-                // Rail on right: popover opens to left, buttons on right
-                popoversComposable()
-                railButtonsComposable()
-            }
-        }
-    }
-}
-
-@Composable
-fun FloatingColorPalette(
-    selectedColor: Color,
-    onColorSelected: (Color) -> Unit,
-    isExpanded: Boolean,
-    onToggleExpanded: () -> Unit,
-    isLeftHanded: Boolean,
-    modifier: Modifier = Modifier
-) {
-    var showColorMixer by remember { mutableStateOf(false) }
-
-    if (showColorMixer) {
-        ColorMixerDialog(
-            initialColor = selectedColor,
-            onColorMixed = { color ->
-                onColorSelected(color)
-                showColorMixer = false
-            },
-            onDismiss = { showColorMixer = false }
-        )
-    }
-
-    Box(modifier = modifier) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            val buttonComposable: @Composable () -> Unit = {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(50.dp)
-                            .shadow(4.dp, CircleShape)
-                            .clip(CircleShape)
-                            .background(StudioSurface)
-                            .border(1.2.dp, StudioOutline, CircleShape)
-                            .pointerInput(Unit) {
-                                detectTapGestures(
-                                    onTap = { onToggleExpanded() }
-                                )
-                            }
-                            .semantics { contentDescription = "Color palette" },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(selectedColor)
-                                .border(1.5.dp, Color(0x35000000), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            val lum = selectedColor.red * 0.299f + selectedColor.green * 0.587f + selectedColor.blue * 0.114f
-                            val emblemTint = if (lum < 0.55f) Color.White else Color(0xFF222222)
-                            Icon(
-                                imageVector = Icons.Rounded.Palette,
-                                contentDescription = null,
-                                tint = emblemTint,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                    Text(
-                        "Color",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = StudioText
-                    )
-                }
-            }
-
-            val popoverComposable: @Composable () -> Unit = {
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = isExpanded,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut()
-                ) {
-                    Surface(
-                        modifier = Modifier.width(280.dp),
-                        shape = RoundedCornerShape(20.dp),
-                        color = StudioSurface,
-                        shadowElevation = 8.dp,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, StudioOutline)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                "Color Palette",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 13.sp,
-                                color = StudioText,
-                                modifier = Modifier.align(Alignment.Start)
-                            )
-                            PrimaryColorRow(selectedColor, onColorSelected)
-                            DrawingoPalette.grid.drop(1).forEachIndexed { index, colors ->
-                                ColorSwatchRow(colors, selectedColor, onColorSelected, firstColorIndex = index * 8 + 8)
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(StudioControl)
-                                    .clickable { showColorMixer = true }
-                                    .padding(horizontal = 14.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(Icons.Rounded.Colorize, contentDescription = null, tint = StudioText, modifier = Modifier.size(16.dp))
-                                Text("Mix Custom Color", fontWeight = FontWeight.Bold, color = StudioText, fontSize = 11.sp)
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (isLeftHanded) {
-                // Palette on right side: popover to left, button on right
-                popoverComposable()
-                buttonComposable()
-            } else {
-                // Palette on left side: button on left, popover to right
-                buttonComposable()
-                popoverComposable()
-            }
-        }
-    }
-}
-
-@Composable
-private fun DrawerHandle(expanded: Boolean, onExpandedChange: (Boolean) -> Unit) {
-    var dragDistance by remember { mutableStateOf(0f) }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable { onExpandedChange(!expanded) }
-            .pointerInput(Unit) {
-                detectVerticalDragGestures(
-                    onVerticalDrag = { change, dragAmount ->
-                        change.consume()
-                        dragDistance += dragAmount
-                    },
-                    onDragEnd = {
-                        if (dragDistance < -24f) onExpandedChange(true)
-                        if (dragDistance > 24f) onExpandedChange(false)
-                        dragDistance = 0f
-                    },
-                    onDragCancel = { dragDistance = 0f }
-                )
-            }
-            .semantics { contentDescription = if (expanded) "Collapse colors and tools drawer" else "Expand colors and tools drawer" }
-            .padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .width(34.dp)
-                .height(4.dp)
-                .clip(CircleShape)
-                .background(StudioOutline)
-        )
-    }
-}
-
-@Composable
-private fun PrimaryColorRow(selectedColor: Color, onColorSelected: (Color) -> Unit) {
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val colorCellSize = maxWidth / 8
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            DrawingoPalette.grid.first().forEachIndexed { index, color ->
-                ColorSwatch(
-                    color = color,
-                    selected = color == selectedColor,
-                    colorName = ALL_COLOR_NAMES[index],
-                    onClick = { onColorSelected(color) },
-                    touchSize = colorCellSize
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ColorSwatch(
-    color: Color,
-    selected: Boolean,
-    colorName: String,
-    onClick: () -> Unit,
-    touchSize: Dp = 44.dp
-) {
-    Box(
-        modifier = Modifier
-            .size(touchSize)
-            .clip(CircleShape)
-            .clickable(onClick = onClick)
-            .semantics { contentDescription = "$colorName color" },
-        contentAlignment = Alignment.Center
-    ) {
-        val swatchSize = if (selected) {
-            (touchSize * 0.88f).coerceAtMost(40.dp)
-        } else {
-            (touchSize * 0.74f).coerceAtMost(34.dp)
-        }
-        Box(
-            modifier = Modifier
-                .size(swatchSize)
-                .clip(CircleShape)
-                .background(color)
-                .border(if (selected) 3.dp else 1.dp, if (selected) StudioAccentUi else StudioOutline, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            if (selected) Text("✓", color = if (color == Color.White) Color.Black else Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-        }
-    }
-}
-
-@Composable
-private fun ColorSwatchRow(
-    colors: List<Color>,
-    selectedColor: Color,
-    onColorSelected: (Color) -> Unit,
-    firstColorIndex: Int,
-    horizontalScrollable: Boolean = false
-) {
-    if (horizontalScrollable) {
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            colors.forEachIndexed { index, color ->
-                ColorSwatch(
-                    color = color,
-                    selected = color == selectedColor,
-                    colorName = ALL_COLOR_NAMES.getOrElse(firstColorIndex + index) { "Custom" },
-                    onClick = { onColorSelected(color) },
-                    touchSize = 44.dp
-                )
-            }
-        }
-    } else {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val cellSize = maxWidth / 8
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                colors.forEachIndexed { index, color ->
-                    ColorSwatch(
-                        color = color,
-                        selected = color == selectedColor,
-                        colorName = ALL_COLOR_NAMES.getOrElse(firstColorIndex + index) { "Custom" },
-                        onClick = { onColorSelected(color) },
-                        touchSize = cellSize
-                    )
-                }
-            }
-        }
-    }
-}
-
-private val ALL_COLOR_NAMES = listOf(
-    "Black", "Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Pink",
-    "Charcoal", "Deep crimson", "Deep burnt orange", "Amber", "Forest green", "Midnight navy", "Deep purple", "Electric rose",
-    "Slate grey", "Coral", "Tangerine", "Sunshine gold", "Lime green", "Sky blue", "Plum", "Fuchsia",
-    "White", "Blush pink", "Soft peach", "Lemon pastel", "Mint green", "Periwinkle", "Soft lavender", "Rose pink"
-)
-
-@Composable
-private fun StrokeSizeRow(
-    selectedStrokeWidth: Float,
-    selectedTool: DrawingTool,
-    selectedColor: Color,
-    valueRange: ClosedFloatingPointRange<Float>,
-    onWidthSelected: (Float) -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        LiveStrokePreview(
-            tool = selectedTool,
-            strokeWidth = selectedStrokeWidth,
-            color = selectedColor,
-            previewSize = 40.dp
-        )
-        Slider(
-            value = selectedStrokeWidth.coerceIn(valueRange),
-            onValueChange = onWidthSelected,
-            valueRange = valueRange,
-            modifier = Modifier.weight(1f),
-            colors = SliderDefaults.colors(
-                thumbColor = StudioAccentUi,
-                activeTrackColor = StudioAccentUi,
-                inactiveTrackColor = StudioOutline
-            )
-        )
-    }
-}
-
 private fun DrawScope.drawPaperStyle(style: CanvasPaperStyle) {
     when (style) {
         CanvasPaperStyle.PURE_WHITE -> {
-            drawRect(color = Color(0xFFFAFAF7))
-            val shadowColor = Color(0x0C000000)
-            val edgeDepth = 24.dp.toPx()
-            drawRect(
-                brush = Brush.verticalGradient(listOf(shadowColor, Color.Transparent), 0f, edgeDepth),
-                size = Size(size.width, edgeDepth)
-            )
-            drawRect(
-                brush = Brush.verticalGradient(listOf(Color.Transparent, shadowColor), size.height - edgeDepth, size.height),
-                topLeft = Offset(0f, size.height - edgeDepth),
-                size = Size(size.width, edgeDepth)
-            )
-            drawRect(
-                brush = Brush.horizontalGradient(listOf(shadowColor, Color.Transparent), 0f, edgeDepth),
-                size = Size(edgeDepth, size.height)
-            )
-            drawRect(
-                brush = Brush.horizontalGradient(listOf(Color.Transparent, shadowColor), size.width - edgeDepth, size.width),
-                topLeft = Offset(size.width - edgeDepth, 0f),
-                size = Size(edgeDepth, size.height)
-            )
+            drawRect(color = Color.White)
         }
         CanvasPaperStyle.GRID -> {
-            drawRect(color = Color(0xFFF8F9FA))
-            val gridSize = 40.dp.toPx()
-            for (x in 0..size.width.toInt() step gridSize.toInt()) {
+            drawRect(color = Color(0xFFFBFCFE))
+            val gridSize = 40.dp.toPx().toInt().coerceAtLeast(16)
+            for (x in 0..size.width.toInt() step gridSize) {
                 drawLine(
-                    color = Color(0xFFDEE2E6),
+                    color = Color(0xFFE5EAF2),
                     start = Offset(x.toFloat(), 0f),
                     end = Offset(x.toFloat(), size.height),
                     strokeWidth = 1.dp.toPx()
                 )
             }
-            for (y in 0..size.height.toInt() step gridSize.toInt()) {
+            for (y in 0..size.height.toInt() step gridSize) {
                 drawLine(
-                    color = Color(0xFFDEE2E6),
+                    color = Color(0xFFE5EAF2),
                     start = Offset(0f, y.toFloat()),
                     end = Offset(size.width, y.toFloat()),
                     strokeWidth = 1.dp.toPx()
@@ -2526,21 +868,20 @@ private fun DrawScope.drawPaperStyle(style: CanvasPaperStyle) {
             }
         }
         CanvasPaperStyle.RULED -> {
-            drawRect(color = Color(0xFFFDFBF7))
-            val spacing = 48.dp.toPx()
-            
-            // Draw margin line
+            drawRect(color = Color(0xFFFFFFFF))
+            val spacing = 48.dp.toPx().toInt().coerceAtLeast(24)
+
+            // Margin line
             drawLine(
-                color = Color(0xFFFFCDD2).copy(alpha = 0.6f),
+                color = Color(0xFFFFCDD2).copy(alpha = 0.65f),
                 start = Offset(64.dp.toPx(), 0f),
                 end = Offset(64.dp.toPx(), size.height),
-                strokeWidth = 2.dp.toPx()
+                strokeWidth = 1.5.dp.toPx()
             )
-            
-            for (y in 0..size.height.toInt() step spacing.toInt()) {
-                if (y == 0) continue
+
+            for (y in spacing..size.height.toInt() step spacing) {
                 drawLine(
-                    color = Color(0xFF90CAF9).copy(alpha = 0.5f),
+                    color = Color(0xFF90CAF9).copy(alpha = 0.45f),
                     start = Offset(0f, y.toFloat()),
                     end = Offset(size.width, y.toFloat()),
                     strokeWidth = 1.dp.toPx()
@@ -2548,17 +889,16 @@ private fun DrawScope.drawPaperStyle(style: CanvasPaperStyle) {
             }
         }
         CanvasPaperStyle.KRAFT -> {
-            drawRect(color = Color(0xFFD4B594))
-            // simple texture dots
-            val stride = 12.dp.toPx().toInt()
+            drawRect(color = Color(0xFFD9BE9E))
+            val stride = 36.dp.toPx().toInt().coerceAtLeast(24)
             for (x in 0..size.width.toInt() step stride) {
                 for (y in 0..size.height.toInt() step stride) {
-                    val noise = (x * y * 31 % 100) / 100f
-                    if (noise > 0.5f) {
+                    val noise = ((x * 17 + y * 31) % 100) / 100f
+                    if (noise > 0.55f) {
                         drawCircle(
-                            color = Color(0xFF8B5A2B).copy(alpha = 0.1f + (noise * 0.1f)),
-                            radius = 2f,
-                            center = Offset(x.toFloat() + (noise * 5f), y.toFloat() + (noise * 5f))
+                            color = Color(0xFF8B5A2B).copy(alpha = 0.08f + noise * 0.06f),
+                            radius = 1.8f,
+                            center = Offset(x.toFloat() + noise * 12f, y.toFloat() + noise * 12f)
                         )
                     }
                 }

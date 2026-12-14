@@ -212,7 +212,8 @@ class PassportPhotoProcessor(
     }
 
     /**
-     * Generates all 3 official passport photo formats simultaneously:
+     * Generates all 3 official passport photo formats simultaneously using a single
+     * ML Kit segmentation and portrait enhancement pass:
      * 1. 2 x 2 inches (51 x 51 mm)
      * 2. 35 x 45 mm
      * 3. Digital Online Format (630 x 810 px)
@@ -236,69 +237,126 @@ class PassportPhotoProcessor(
         userOffsetX: Float = 0f,
         userOffsetY: Float = 0f
     ): Result<MultiFormatPassportResult> = withContext(Dispatchers.Default) {
+        if (inputBitmap.isRecycled || inputBitmap.width == 0 || inputBitmap.height == 0) {
+            return@withContext Result.failure(IllegalArgumentException("Invalid or recycled input photo."))
+        }
+
         try {
-            val res2x2 = createPassportPhoto(
-                inputBitmap = inputBitmap,
-                standard = PassportPhotoStandard.STANDARD_2X2,
-                removeBackground = removeBackground,
-                enhanceLighting = enhanceLighting,
-                refineHairAndEdges = refineHairAndEdges,
-                applyProfessionalTouch = applyProfessionalTouch,
-                isGrayscale = isGrayscale,
-                brightnessOffset = brightnessOffset,
-                contrastFactor = contrastFactor,
-                sharpnessIntensity = sharpnessIntensity,
-                removeFlares = removeFlares,
-                skinSmoothness = skinSmoothness,
-                skinWarmth = skinWarmth,
-                enhanceSmile = enhanceSmile,
-                userRotationDegrees = userRotationDegrees,
-                userScale = userScale,
-                userOffsetX = userOffsetX,
-                userOffsetY = userOffsetY
-            ).getOrThrow()
+            // Step 1: Safe bitmap + upright orientation + user rotation (once)
+            val safeBitmap = if (inputBitmap.config == Bitmap.Config.HARDWARE) {
+                inputBitmap.copy(Bitmap.Config.ARGB_8888, false)
+            } else {
+                inputBitmap
+            }
+            val uprightBitmap = ensureUprightPortrait(safeBitmap)
+            val rotatedBitmap = if (userRotationDegrees != 0) {
+                rotateBitmap(uprightBitmap, userRotationDegrees.toFloat())
+            } else {
+                uprightBitmap
+            }
 
-            val res35x45 = createPassportPhoto(
-                inputBitmap = inputBitmap,
-                standard = PassportPhotoStandard.STANDARD_35X45,
-                removeBackground = removeBackground,
-                enhanceLighting = enhanceLighting,
-                refineHairAndEdges = refineHairAndEdges,
-                applyProfessionalTouch = applyProfessionalTouch,
-                isGrayscale = isGrayscale,
-                brightnessOffset = brightnessOffset,
-                contrastFactor = contrastFactor,
-                sharpnessIntensity = sharpnessIntensity,
-                removeFlares = removeFlares,
-                skinSmoothness = skinSmoothness,
-                skinWarmth = skinWarmth,
-                enhanceSmile = enhanceSmile,
-                userRotationDegrees = userRotationDegrees,
-                userScale = userScale,
-                userOffsetX = userOffsetX,
-                userOffsetY = userOffsetY
-            ).getOrThrow()
+            // Downsample working master to max 900px so single-pass filters & ML Kit stay fast & crisp
+            val maxWorkDim = 900
+            val workingBitmap = if (rotatedBitmap.width > maxWorkDim || rotatedBitmap.height > maxWorkDim) {
+                val scale = maxWorkDim.toFloat() / maxOf(rotatedBitmap.width, rotatedBitmap.height)
+                Bitmap.createScaledBitmap(
+                    rotatedBitmap,
+                    (rotatedBitmap.width * scale).toInt().coerceAtLeast(1),
+                    (rotatedBitmap.height * scale).toInt().coerceAtLeast(1),
+                    true
+                )
+            } else {
+                rotatedBitmap
+            }
 
-            val resDigital = createPassportPhoto(
-                inputBitmap = inputBitmap,
-                standard = PassportPhotoStandard.STANDARD_DIGITAL_630X810,
-                removeBackground = removeBackground,
-                enhanceLighting = enhanceLighting,
-                refineHairAndEdges = refineHairAndEdges,
-                applyProfessionalTouch = applyProfessionalTouch,
-                isGrayscale = isGrayscale,
-                brightnessOffset = brightnessOffset,
-                contrastFactor = contrastFactor,
-                sharpnessIntensity = sharpnessIntensity,
-                removeFlares = removeFlares,
-                skinSmoothness = skinSmoothness,
-                skinWarmth = skinWarmth,
-                enhanceSmile = enhanceSmile,
-                userRotationDegrees = userRotationDegrees,
-                userScale = userScale,
-                userOffsetX = userOffsetX,
-                userOffsetY = userOffsetY
-            ).getOrThrow()
+            // Step 2: Single-pass lighting, flare, skin & smile enhancements
+            var enhanced = if (enhanceLighting || brightnessOffset != 0 || contrastFactor != 1.0f) {
+                enhanceStudioLighting(
+                    bitmap = workingBitmap,
+                    brightnessOffset = brightnessOffset,
+                    contrastMultiplier = contrastFactor,
+                    autoBalance = enhanceLighting
+                )
+            } else {
+                workingBitmap
+            }
+            if (removeFlares) {
+                enhanced = removeLightFlares(enhanced)
+            }
+            if (skinSmoothness > 0f || skinWarmth != 0f) {
+                enhanced = adjustSkinToneAndSmoothness(enhanced, skinWarmth, skinSmoothness)
+            }
+            if (enhanceSmile) {
+                enhanced = enhanceNaturalSmile(enhanced)
+            }
+
+            // Step 3: Single-pass ML Kit Subject Segmentation + edge/detail polish
+            var segmentedSubject: Bitmap? = null
+            if (removeBackground) {
+                val aiResult = objectProcessor.processAndCrop(enhanced)
+                if (aiResult.isSuccess) {
+                    var subjectCutout = aiResult.getOrThrow()
+                    if (!subjectCutout.isRecycled && subjectCutout.width > 0 && subjectCutout.height > 0) {
+                        subjectCutout = isolatePrimarySubject(subjectCutout)
+                        subjectCutout = cropBelowShoulders(subjectCutout)
+                        if (refineHairAndEdges) {
+                            subjectCutout = refineHairAndEdges(subjectCutout)
+                        }
+                        if (applyProfessionalTouch && sharpnessIntensity > 0f) {
+                            subjectCutout = applyProfessionalPortraitSharpening(subjectCutout, sharpnessIntensity)
+                        }
+                        segmentedSubject = subjectCutout
+                    }
+                }
+            }
+
+            val fallbackFullPhoto = if (segmentedSubject == null) {
+                if (applyProfessionalTouch && sharpnessIntensity > 0f) {
+                    applyProfessionalPortraitSharpening(enhanced, sharpnessIntensity)
+                } else {
+                    enhanced
+                }
+            } else null
+
+            // Step 4: Render all 3 formats from the single processed subject/photo
+            fun renderForStandard(standard: PassportPhotoStandard): Bitmap {
+                val targetW = standard.targetWidthPx
+                val targetH = standard.targetHeightPx
+                val outputBitmap = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+                outputBitmap.eraseColor(Color.WHITE)
+                val canvas = Canvas(outputBitmap)
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+                if (segmentedSubject != null) {
+                    drawSubjectCentered(
+                        canvas = canvas,
+                        subject = segmentedSubject,
+                        targetW = targetW,
+                        targetH = targetH,
+                        paint = paint,
+                        userScale = userScale,
+                        userOffsetX = userOffsetX,
+                        userOffsetY = userOffsetY
+                    )
+                } else {
+                    drawCenterCrop(
+                        canvas = canvas,
+                        input = fallbackFullPhoto!!,
+                        targetW = targetW,
+                        targetH = targetH,
+                        paint = paint,
+                        userScale = userScale,
+                        userOffsetX = userOffsetX,
+                        userOffsetY = userOffsetY
+                    )
+                }
+
+                return if (isGrayscale) convertToGrayscale(outputBitmap) else outputBitmap
+            }
+
+            val res2x2 = renderForStandard(PassportPhotoStandard.STANDARD_2X2)
+            val res35x45 = renderForStandard(PassportPhotoStandard.STANDARD_35X45)
+            val resDigital = renderForStandard(PassportPhotoStandard.STANDARD_DIGITAL_630X810)
 
             val bytes2x2 = compressToJpegUnderLimit(res2x2)
             val bytes35x45 = compressToJpegUnderLimit(res35x45)
@@ -604,27 +662,27 @@ class PassportPhotoProcessor(
         val faceCenterX = if (facePixelCount > 0) sumX.toFloat() / facePixelCount else centerX.toFloat()
 
         if (avgLuminance < 75) {
-            issues.add("Photo is under-exposed / too dark")
-            suggestions.add("Face a natural light source or enable Studio Lighting balance")
+            issues.add("Photo is too dark")
+            suggestions.add("Face a natural light source or turn on Studio lighting")
         } else if (avgLuminance > 225) {
-            issues.add("Over-exposed glare on face")
-            suggestions.add("Avoid direct harsh sunlight or extreme flash reflection")
+            issues.add("Too bright on your face")
+            suggestions.add("Avoid harsh direct sunlight or strong flash reflections")
         }
 
         val horizOffsetRatio = kotlin.math.abs(faceCenterX - centerX) / width.toFloat()
         if (horizOffsetRatio > 0.18f) {
             issues.add("Head is off-center")
-            suggestions.add("Center your face directly inside the camera guide oval")
+            suggestions.add("Center your face inside the oval guide")
         }
 
         if (facePixelCount < (width * height * 0.05f)) {
             issues.add("Face is too far away")
-            suggestions.add("Move closer to camera so your head fills the alignment marker")
+            suggestions.add("Move closer so your head fills the alignment guide")
         }
 
         if (width < 300 || height < 300) {
-            issues.add("Photo resolution is too low")
-            suggestions.add("Capture photo with higher camera resolution")
+            issues.add("Photo is too small or blurry")
+            suggestions.add("Use a higher quality photo or retake with the studio camera")
         }
 
         val isQualified = issues.isEmpty()

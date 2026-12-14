@@ -58,9 +58,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
@@ -117,6 +120,13 @@ fun PassportCameraView(
     var isCapturing by remember { mutableStateOf(false) }
 
     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
+    val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            cameraExecutor.shutdown()
+        }
+    }
 
     val markerColor by animateColorAsState(
         targetValue = when {
@@ -139,29 +149,35 @@ fun PassportCameraView(
 
         capture.takePicture(
             outputOptions,
-            ContextCompat.getMainExecutor(context),
+            cameraExecutor,
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                     try {
                         val rawBitmap = BitmapFactory.decodeFile(photoFile.absolutePath)
                         if (rawBitmap != null) {
                             val rotatedBitmap = rotateBitmapIfNecessary(rawBitmap, photoFile.absolutePath, lensFacing)
-                            onPhotoCaptured(rotatedBitmap)
+                            mainExecutor.execute { onPhotoCaptured(rotatedBitmap) }
                         } else {
-                            isCapturing = false
-                            statusMessage = "Photo decode failed. Try again."
+                            mainExecutor.execute {
+                                isCapturing = false
+                                statusMessage = "Couldn’t read photo. Try again."
+                            }
                         }
                     } catch (e: Exception) {
                         e.printStackTrace()
-                        isCapturing = false
-                        statusMessage = "Photo capture error."
+                        mainExecutor.execute {
+                            isCapturing = false
+                            statusMessage = "Couldn’t capture photo. Try again."
+                        }
                     }
                 }
 
                 override fun onError(exc: ImageCaptureException) {
                     exc.printStackTrace()
-                    isCapturing = false
-                    statusMessage = "Capture failed. Try again."
+                    mainExecutor.execute {
+                        isCapturing = false
+                        statusMessage = "Capture failed. Try again."
+                    }
                 }
             }
         )
@@ -195,24 +211,30 @@ fun PassportCameraView(
                     if (analysis.isAligned) {
                         alignedFrames++
                         val progress = (alignedFrames.toFloat() / requiredAlignedFrames.toFloat()).coerceIn(0f, 1f)
-                        alignmentProgress = progress
-                        isFaceAligned = true
-
                         val remainingSec = String.format(Locale.US, "%.1fs", (requiredAlignedFrames - alignedFrames) / 10f)
-                        statusMessage = if (progress >= 1f) "Capturing!" else "Hold still... $remainingSec"
+                        val nextMessage = if (progress >= 1f) "Capturing…" else "Hold still · $remainingSec"
+                        val shouldCapture = alignedFrames >= requiredAlignedFrames
 
-                        if (alignedFrames >= requiredAlignedFrames) {
-                            ContextCompat.getMainExecutor(context).execute {
+                        mainExecutor.execute {
+                            alignmentProgress = progress
+                            isFaceAligned = true
+                            statusMessage = nextMessage
+                            if (shouldCapture) {
                                 capturePhoto()
                             }
                         }
                     } else {
                         alignedFrames = (alignedFrames - 1).coerceAtLeast(0)
-                        alignmentProgress = alignedFrames.toFloat() / requiredAlignedFrames.toFloat()
-                        if (alignedFrames == 0) {
-                            isFaceAligned = false
+                        val progress = alignedFrames.toFloat() / requiredAlignedFrames.toFloat()
+                        val stillAligned = alignedFrames > 0
+                        val nextMessage = analysis.feedbackMessage
+                        mainExecutor.execute {
+                            alignmentProgress = progress
+                            if (!stillAligned) {
+                                isFaceAligned = false
+                            }
+                            statusMessage = nextMessage
                         }
-                        statusMessage = analysis.feedbackMessage
                     }
                 }
                 imageProxy.close()
@@ -242,7 +264,6 @@ fun PassportCameraView(
             } catch (e: Exception) {
                 e.printStackTrace()
             }
-            cameraExecutor.shutdown()
         }
     }
 
@@ -257,8 +278,12 @@ fun PassportCameraView(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Overlay Face Alignment Guide Oval, Eye Reticles, Nose Crosshair, Chin Arc & Shoulder Slopes
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        // Overlay Face Alignment Guide Oval, Eye Reticles, Chin Arc & Shoulder Slopes
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        ) {
             val strokeWidth = 3.dp.toPx()
             val dashEffect = PathEffect.dashPathEffect(floatArrayOf(20f, 10f), 0f)
 
@@ -268,10 +293,16 @@ fun PassportCameraView(
             val left = (size.width - ovalW) / 2f
             val top = size.height * 0.16f
 
-            // Outer dark mask with center oval cutout
+            // Outer dark mask with true transparent oval cutout
             drawRect(
-                color = Color.Black.copy(alpha = 0.45f),
+                color = Color.Black.copy(alpha = 0.48f),
                 size = size
+            )
+            drawOval(
+                color = Color.Transparent,
+                topLeft = Offset(left, top),
+                size = Size(ovalW, ovalH),
+                blendMode = BlendMode.Clear
             )
 
             // Face alignment oval marker
@@ -551,16 +582,16 @@ private fun analyzeFaceAlignment(imageProxy: ImageProxy): FaceAlignmentResult {
     val horizOffsetRatio = kotlin.math.abs(avgX - centerX) / width.toFloat()
 
     if (fillRatio > 0.88f) {
-        return FaceAlignmentResult(false, "⚠️ Too close. Move back slightly")
+        return FaceAlignmentResult(false, "Move back slightly")
     }
     if (fillRatio < 0.28f) {
-        return FaceAlignmentResult(false, "⚠️ Too far. Move closer to camera")
+        return FaceAlignmentResult(false, "Move slightly closer")
     }
     if (horizOffsetRatio > 0.14f) {
-        return FaceAlignmentResult(false, "⚠️ Center face inside oval marker")
+        return FaceAlignmentResult(false, "Center your face inside the oval")
     }
 
-    return FaceAlignmentResult(true, "✨ Perfect Alignment! Hold still...")
+    return FaceAlignmentResult(true, "Aligned — hold still")
 }
 
 private fun rotateBitmapIfNecessary(bitmap: Bitmap, photoPath: String, lensFacing: Int): Bitmap {

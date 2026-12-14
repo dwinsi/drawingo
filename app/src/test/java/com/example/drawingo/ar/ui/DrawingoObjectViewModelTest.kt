@@ -83,12 +83,12 @@ class DrawingoObjectViewModelTest {
         // Initially NONE
         assertEquals("NONE", selectedMotion)
 
-        // Click BOUNCE
-        composeTestRule.onNodeWithText("BOUNCE").performClick()
+        // Click Bounce
+        composeTestRule.onNodeWithText("Bounce").performClick()
         assertEquals("BOUNCE", selectedMotion)
 
-        // Click SWIM
-        composeTestRule.onNodeWithText("SWIM").performClick()
+        // Click Swim
+        composeTestRule.onNodeWithText("Swim").performClick()
         assertEquals("SWIM", selectedMotion)
     }
 

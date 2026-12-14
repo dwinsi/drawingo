@@ -194,15 +194,62 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
     }
 
     fun saveCurrentProject(name: String, context: Context, onSaved: (() -> Unit)? = null) {
+        val appContext = context.applicationContext
         val revision = ++projectEditRevision
         _projectSaveStatus.value = ProjectSaveStatus.SAVING
         viewModelScope.launch {
             try {
-                persistProject(name, context, onSaved)
+                persistProject(name, appContext, onSaved)
                 if (revision == projectEditRevision) _projectSaveStatus.value = ProjectSaveStatus.SAVED
             } catch (error: Exception) {
                 if (revision == projectEditRevision) _projectSaveStatus.value = ProjectSaveStatus.FAILED
                 android.util.Log.e("DrawingViewModel", "Project save failed", error)
+            }
+        }
+    }
+
+    fun defaultProjectName(): String {
+        val fmt = java.text.SimpleDateFormat("MMM d", java.util.Locale.getDefault())
+        return "Drawing – ${fmt.format(java.util.Date())}"
+    }
+
+    fun renameProject(projectId: Long, newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            projectSaveMutex.withLock {
+                val existing = drawingDao.getProjectById(projectId) ?: return@withLock
+                drawingDao.updateProject(
+                    existing.copy(
+                        name = trimmed,
+                        updatedAt = System.currentTimeMillis()
+                    )
+                )
+            }
+        }
+    }
+
+    fun deleteProject(projectId: Long) {
+        viewModelScope.launch {
+            var thumbPath: String? = null
+            var bgPath: String? = null
+            projectSaveMutex.withLock {
+                val existing = drawingDao.getProjectById(projectId)
+                thumbPath = existing?.thumbnailPath
+                bgPath = existing?.backgroundImagePath
+                drawingDao.deleteProject(projectId)
+            }
+            withContext(Dispatchers.IO) {
+                thumbPath?.let { runCatching { File(it).delete() } }
+                bgPath?.let { path ->
+                    val appFilesDir = applicationContext?.filesDir?.absolutePath
+                    if (appFilesDir != null && path.startsWith(appFilesDir)) {
+                        runCatching { File(path).delete() }
+                    }
+                }
+            }
+            if (_currentProjectId.value == projectId) {
+                createNewProject()
             }
         }
     }
@@ -215,7 +262,7 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
                 name = name ?: existingProject.name,
                 updatedAt = System.currentTimeMillis(),
                 backgroundImagePath = currentBgPath
-            ) ?: DrawingProject(name = name ?: "Untitled drawing", backgroundImagePath = currentBgPath)
+            ) ?: DrawingProject(name = name ?: defaultProjectName(), backgroundImagePath = currentBgPath)
 
             val layerEntities = _layers.value.mapIndexed { index, layer ->
                 com.example.drawingo.data.LayerEntity(
@@ -314,6 +361,25 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
     private val strokeIdGenerator = AtomicLong(1L)
 
     var soundManager: SoundManager? = null
+
+    private val _soundEffectsEnabled = MutableStateFlow(true)
+    val soundEffectsEnabled: StateFlow<Boolean> = _soundEffectsEnabled.asStateFlow()
+
+    fun setSoundEffectsEnabled(enabled: Boolean) {
+        _soundEffectsEnabled.value = enabled
+    }
+
+    private fun playFeedbackChime() {
+        if (_soundEffectsEnabled.value) {
+            soundManager?.playChimeTwinkle()
+        }
+    }
+
+    private fun playFeedbackPop() {
+        if (_soundEffectsEnabled.value) {
+            soundManager?.playBubblePop()
+        }
+    }
 
     // 2-Finger Pan and Zoom State
     private val _canvasScale = MutableStateFlow(1.0f)
@@ -488,8 +554,7 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
         if (editingId != null) {
             val activeLayerId = _selectedLayerId.value ?: return
             val frameIndex = _currentFrameIndex.value
-            _undoStack.value = _undoStack.value + listOf(_layers.value)
-            _redoStack.value = emptyList()
+            pushUndoState()
             _layers.value = _layers.value.map { layer ->
                 if (layer.id != activeLayerId) layer else {
                     val updatedFrames = layer.frames.toMutableList()
@@ -620,8 +685,7 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
 
     // Frame Management Functions
     fun addFrame() {
-        _undoStack.value = _undoStack.value + listOf(_layers.value)
-        _redoStack.value = emptyList()
+        pushUndoState()
         val nextIdx = _currentFrameIndex.value + 1
         _layers.value = _layers.value.map { layer ->
             val newFrames = layer.frames.toMutableList()
@@ -635,8 +699,7 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
     }
 
     fun duplicateFrame() {
-        _undoStack.value = _undoStack.value + listOf(_layers.value)
-        _redoStack.value = emptyList()
+        pushUndoState()
         val currentIdx = _currentFrameIndex.value
         val nextIdx = currentIdx + 1
         _layers.value = _layers.value.map { layer ->
@@ -655,8 +718,7 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
         val maxFrames = _layers.value.maxOfOrNull { it.frames.size } ?: 1
         if (maxFrames <= 1) return // Don't delete the last frame
         
-        _undoStack.value = _undoStack.value + listOf(_layers.value)
-        _redoStack.value = emptyList()
+        pushUndoState()
         
         _layers.value = _layers.value.map { layer ->
             val newFrames = layer.frames.toMutableList()
@@ -969,9 +1031,7 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
                     val distSq = com.example.drawingo.util.ShapeFillUtils.distanceSquared(canvasPos, handlePos)
                     val handleRadius = 48f
                     if (distSq <= handleRadius * handleRadius) {
-                        _undoStack.value = _undoStack.value + listOf(_layers.value)
-                        _redoStack.value = emptyList()
-                        updateUndoRedoStates()
+                        pushUndoState()
                         
                         val specialId = -1000000L - selectedTextStroke.id
                         _activeStrokes.value = _activeStrokes.value + (pointerId to DrawnStroke(
@@ -997,9 +1057,7 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
                     _selectedStrokes.value = setOf(tappedTextStroke.id)
                 }
                 
-                _undoStack.value = _undoStack.value + listOf(_layers.value)
-                _redoStack.value = emptyList()
-                updateUndoRedoStates()
+                pushUndoState()
                 
                 val specialId = -2000000L - tappedTextStroke.id
                 _activeStrokes.value = _activeStrokes.value + (pointerId to DrawnStroke(
@@ -1061,8 +1119,8 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
             boundingBox = DrawnStroke.calculateBounds(pointList)
         )
         
-        _undoStack.value = _undoStack.value + listOf(_layers.value)
-        _redoStack.value = emptyList()
+        pushUndoState()
+        playFeedbackPop()
         
         // Add to active layer
         val activeLayerId = _selectedLayerId.value ?: return
@@ -1199,8 +1257,7 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
         val mirroredStrokes = generateMirroredStrokes(finalStroke)
         val allNewStrokes = listOf(finalStroke) + mirroredStrokes
 
-        _undoStack.value = _undoStack.value + listOf(_layers.value)
-        _redoStack.value = emptyList()
+        pushUndoState()
 
         val activeLayerId = _selectedLayerId.value ?: _layers.value.firstOrNull()?.id ?: return
         val currentFrameIdx = _currentFrameIndex.value
@@ -1288,8 +1345,7 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
         if (transform != Offset.Zero && selectedIds.isNotEmpty()) {
             val activeLayerId = _selectedLayerId.value ?: return
             
-            _undoStack.value = _undoStack.value + listOf(_layers.value)
-            _redoStack.value = emptyList()
+            pushUndoState()
 
             _layers.value = _layers.value.map { layer ->
                 if (layer.id == activeLayerId) {

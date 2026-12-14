@@ -17,6 +17,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.drawingo.ar.ui.PhotoCutoutStudioScreen
 import com.example.drawingo.audio.SoundManager
 import com.example.drawingo.data.DrawingDatabase
 import com.example.drawingo.theme.DrawingoTheme
@@ -51,19 +52,23 @@ class MainActivity : ComponentActivity() {
         drawingViewModel = viewModel
         viewModel.setApplicationContext(applicationContext)
 
-        soundManager = SoundManager(this)
-        viewModel.soundManager = soundManager
+        if (viewModel.soundManager == null) {
+            soundManager = SoundManager(applicationContext)
+            viewModel.soundManager = soundManager
+        } else {
+            soundManager = viewModel.soundManager!!
+        }
+
+        val preferences = getSharedPreferences("drawingo_preferences", MODE_PRIVATE)
+        viewModel.setSoundEffectsEnabled(preferences.getBoolean("sound_effects_enabled", true))
 
         enableEdgeToEdge()
         setContent {
-            val preferences = remember {
-                getSharedPreferences("drawingo_preferences", MODE_PRIVATE)
-            }
             var themeMode by remember {
                 mutableStateOf(
-                    preferences.getString("theme_mode", DrawingoThemeMode.SYSTEM.name)
+                    preferences.getString("theme_mode", DrawingoThemeMode.LIGHT.name)
                         ?.let { runCatching { DrawingoThemeMode.valueOf(it) }.getOrNull() }
-                        ?: DrawingoThemeMode.SYSTEM
+                        ?: DrawingoThemeMode.LIGHT
                 )
             }
 
@@ -75,8 +80,11 @@ class MainActivity : ComponentActivity() {
                         DrawingCanvas(
                             viewModel = viewModel,
                             onNavigateBack = {
-                                viewModel.saveCurrentProject("Drawing ${System.currentTimeMillis() % 1000}", this@MainActivity)
+                                viewModel.saveCurrentProject(viewModel.defaultProjectName(), applicationContext)
                                 navController.navigate("gallery")
+                            },
+                            onNavigateToCutoutStudio = {
+                                navController.navigate("cutout_studio")
                             },
                             onNavigateToPassportScreen = {
                                 navController.navigate("passport_photo")
@@ -95,8 +103,23 @@ class MainActivity : ComponentActivity() {
                             onNavigateToCanvas = {
                                 navController.popBackStack("canvas", inclusive = false)
                             },
+                            onNavigateToCutoutStudio = {
+                                navController.navigate("cutout_studio")
+                            },
                             onNavigateToPassportScreen = {
                                 navController.navigate("passport_photo")
+                            }
+                        )
+                    }
+                    composable("cutout_studio") {
+                        PhotoCutoutStudioScreen(
+                            currentProjectId = viewModel.currentProjectId.value,
+                            onNavigateBack = {
+                                navController.popBackStack()
+                            },
+                            onOpenCutoutInCanvas = { cutoutBitmap ->
+                                viewModel.createProjectWithBackgroundBitmap(applicationContext, cutoutBitmap)
+                                navController.popBackStack("canvas", inclusive = false)
                             }
                         )
                     }
@@ -107,7 +130,7 @@ class MainActivity : ComponentActivity() {
                                 navController.popBackStack()
                             },
                             onOpenInCanvas = { passportBitmap ->
-                                viewModel.createProjectWithBackgroundBitmap(this@MainActivity, passportBitmap)
+                                viewModel.createProjectWithBackgroundBitmap(applicationContext, passportBitmap)
                                 navController.popBackStack("canvas", inclusive = false)
                             }
                         )
