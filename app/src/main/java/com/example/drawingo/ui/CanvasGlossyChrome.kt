@@ -110,6 +110,7 @@ internal fun GlossyCanvasTopHud(
     isAnimationDockVisible: Boolean,
     symmetryMode: SymmetryMode,
     soundEffectsEnabled: Boolean,
+    reducedMotionEnabled: Boolean = false,
     themeMode: DrawingoThemeMode,
     toolCaddyOnLeft: Boolean,
     viewModel: DrawingViewModel,
@@ -126,6 +127,7 @@ internal fun GlossyCanvasTopHud(
     onAppearanceClick: () -> Unit,
     onToggleToolCaddySide: () -> Unit,
     onToggleSoundEffects: () -> Unit,
+    onToggleReducedMotion: () -> Unit = {},
     onSaveEditableProject: () -> Unit,
     onExportClick: (String) -> Unit,
     onClearRequest: () -> Unit,
@@ -147,103 +149,104 @@ internal fun GlossyCanvasTopHud(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Top-Left Cluster: Gallery + Undo + Redo + Save Status
+        // Top-Left Cluster: Gallery + Undo + Redo
         Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             GlossyIconButton(
                 contentDescription = stringResource(R.string.canvas_action_gallery),
                 icon = Icons.Rounded.GridView,
-                visualSize = 42.dp,
+                visualSize = 40.dp,
                 onClick = onGalleryClick
             )
             GlossyIconButton(
                 contentDescription = stringResource(R.string.canvas_action_undo),
                 icon = Icons.AutoMirrored.Rounded.Undo,
                 enabled = canUndo,
-                visualSize = 40.dp,
+                visualSize = 38.dp,
                 onClick = onUndo
             )
             GlossyIconButton(
                 contentDescription = stringResource(R.string.canvas_action_redo),
                 icon = Icons.AutoMirrored.Rounded.Redo,
                 enabled = canRedo,
-                visualSize = 40.dp,
+                visualSize = 38.dp,
                 onClick = onRedo
             )
+        }
 
-            if (currentProjectId != null || saveStatus != DrawingViewModel.ProjectSaveStatus.SAVED) {
-                Row(
-                    modifier = Modifier
-                        .padding(start = 2.dp)
-                        .clip(CircleShape)
-                        .background(StudioSurface.copy(alpha = 0.92f))
-                        .border(1.dp, StudioOutline, CircleShape)
-                        .padding(horizontal = 9.dp, vertical = 5.dp)
-                        .semantics { liveRegion = LiveRegionMode.Polite },
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    when (saveStatus) {
-                        DrawingViewModel.ProjectSaveStatus.SAVING -> CircularProgressIndicator(
-                            modifier = Modifier.size(12.dp),
-                            color = StudioAccentUi,
-                            strokeWidth = 2.dp
-                        )
-                        DrawingViewModel.ProjectSaveStatus.SAVED -> Icon(
-                            Icons.Rounded.Check,
-                            contentDescription = null,
-                            tint = StudioAccentUi,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        DrawingViewModel.ProjectSaveStatus.FAILED -> Icon(
-                            Icons.Rounded.ErrorOutline,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                    Text(
-                        text = when (saveStatus) {
-                            DrawingViewModel.ProjectSaveStatus.SAVING -> stringResource(R.string.canvas_save_saving)
-                            DrawingViewModel.ProjectSaveStatus.SAVED -> stringResource(R.string.canvas_save_saved)
-                            DrawingViewModel.ProjectSaveStatus.FAILED -> stringResource(R.string.canvas_save_failed)
-                        },
-                        color = if (saveStatus == DrawingViewModel.ProjectSaveStatus.FAILED) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            StudioMutedText
-                        },
-                        style = MaterialTheme.typography.labelSmall
+        // Center Auto-Save Status Pill (generous breathing room from left & right clusters)
+        if (currentProjectId != null || saveStatus != DrawingViewModel.ProjectSaveStatus.SAVED) {
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(StudioSurface.copy(alpha = 0.94f))
+                    .border(1.dp, StudioOutline, CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                when (saveStatus) {
+                    DrawingViewModel.ProjectSaveStatus.SAVING -> CircularProgressIndicator(
+                        modifier = Modifier.size(12.dp),
+                        color = StudioAccentUi,
+                        strokeWidth = 2.dp
+                    )
+                    DrawingViewModel.ProjectSaveStatus.SAVED -> Icon(
+                        Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = StudioAccentUi,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    DrawingViewModel.ProjectSaveStatus.FAILED -> Icon(
+                        Icons.Rounded.ErrorOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(14.dp)
                     )
                 }
+                Text(
+                    text = when (saveStatus) {
+                        DrawingViewModel.ProjectSaveStatus.SAVING -> stringResource(R.string.canvas_save_saving)
+                        DrawingViewModel.ProjectSaveStatus.SAVED -> stringResource(R.string.canvas_save_saved)
+                        DrawingViewModel.ProjectSaveStatus.FAILED -> stringResource(R.string.canvas_save_failed)
+                    },
+                    color = if (saveStatus == DrawingViewModel.ProjectSaveStatus.FAILED) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        StudioMutedText
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1
+                )
             }
         }
 
         // Top-Right Cluster: Layers + Animate + More
         Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             GlossyIconButton(
                 contentDescription = stringResource(R.string.canvas_action_layers),
                 icon = Icons.Rounded.Layers,
-                visualSize = 40.dp,
+                visualSize = 38.dp,
                 onClick = onLayersClick
             )
             GlossyIconButton(
                 contentDescription = stringResource(R.string.canvas_action_animate),
                 icon = Icons.Rounded.Animation,
                 selected = isAnimationDockVisible,
-                visualSize = 40.dp,
+                visualSize = 38.dp,
                 onClick = onToggleAnimationDock
             )
             Box {
                 GlossyIconButton(
                     contentDescription = stringResource(R.string.canvas_action_more),
                     icon = Icons.Rounded.MoreHoriz,
-                    visualSize = 42.dp,
+                    visualSize = 40.dp,
                     onClick = { actionsExpanded = true }
                 )
                 DropdownMenu(
@@ -302,6 +305,18 @@ internal fun GlossyCanvasTopHud(
                             )
                         },
                         onClick = { actionsExpanded = false; onToggleSoundEffects() }
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text("Reduced motion: ${if (reducedMotionEnabled) "On" else "Off"}")
+                        },
+                        leadingIcon = {
+                            Icon(
+                                if (reducedMotionEnabled) Icons.Rounded.MotionPhotosOff else Icons.Rounded.Animation,
+                                contentDescription = null
+                            )
+                        },
+                        onClick = { actionsExpanded = false; onToggleReducedMotion() }
                     )
                     HorizontalDivider()
 
@@ -417,10 +432,14 @@ fun LiveStrokePreview(
                     moveTo(points.first().x, points.first().y)
                     points.drop(1).forEach { lineTo(it.x, it.y) }
                 }
-                val width = if (tool == DrawingTool.BRUSH) sampleWidth * 1.8f else sampleWidth
+                val width = if (tool == DrawingTool.BRUSH) {
+                    (sampleWidth * 1.45f).coerceAtMost(size.minDimension * 0.25f)
+                } else {
+                    sampleWidth.coerceAtMost(size.minDimension * 0.18f)
+                }
                 drawPath(
                     path,
-                    color.copy(alpha = if (tool == DrawingTool.BRUSH) 0.85f else 1f),
+                    color.copy(alpha = if (tool == DrawingTool.BRUSH) 0.78f else 1f),
                     style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
             }
@@ -708,8 +727,8 @@ internal fun StudioToolDock(
                             )
                             Column(
                                 modifier = Modifier
-                                    .width(68.dp)
-                                    .defaultMinSize(minHeight = 62.dp)
+                                    .width(76.dp)
+                                    .defaultMinSize(minHeight = 64.dp)
                                     .porcelainGloss(
                                         style = if (selected) GlossyStyle.TonalAccent else GlossyStyle.Porcelain,
                                         shape = RoundedCornerShape(16.dp),
@@ -721,7 +740,7 @@ internal fun StudioToolDock(
                                         onClick = { onToolSelected(tool) }
                                     )
                                     .semantics { contentDescription = "$label tool" }
-                                    .padding(vertical = 7.dp, horizontal = 4.dp),
+                                    .padding(vertical = 8.dp, horizontal = 6.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {

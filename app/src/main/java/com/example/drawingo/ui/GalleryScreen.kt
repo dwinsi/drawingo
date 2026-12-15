@@ -447,42 +447,19 @@ private fun ProjectGalleryCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
-            ProjectThumbnail(path = project.thumbnailPath)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 6.dp, top = 10.dp, end = 2.dp, bottom = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(
+            Box(modifier = Modifier.fillMaxWidth()) {
+                ProjectThumbnail(path = project.thumbnailPath)
+                Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .semantics(mergeDescendants = true) {},
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
                 ) {
-                    Text(
-                        text = project.name,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        color = StudioText,
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Text(
-                        text = stringResource(R.string.gallery_card_edited, dateFormat.format(Date(project.updatedAt))),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = StudioMutedText,
-                        maxLines = 1
-                    )
-                }
-
-                Box {
                     GlossyIconButton(
                         contentDescription = "Options for ${project.name}",
                         icon = Icons.Rounded.MoreHoriz,
-                        visualSize = 36.dp,
+                        visualSize = 34.dp,
                         iconSize = 18.dp,
-                        restingElevation = 2.dp,
+                        restingElevation = 4.dp,
                         onClick = { menuExpanded = true }
                     )
                     DropdownMenu(
@@ -513,6 +490,28 @@ private fun ProjectGalleryCard(
                         )
                     }
                 }
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 6.dp, top = 10.dp, end = 6.dp, bottom = 4.dp)
+                    .semantics(mergeDescendants = true) {},
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = project.name,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = StudioText,
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    text = stringResource(R.string.gallery_card_edited, dateFormat.format(Date(project.updatedAt))),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = StudioMutedText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

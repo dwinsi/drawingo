@@ -71,8 +71,20 @@ class MainActivity : ComponentActivity() {
                         ?: DrawingoThemeMode.LIGHT
                 )
             }
+            var reducedMotionOverride by remember {
+                mutableStateOf<Boolean?>(
+                    if (preferences.contains("reduced_motion")) {
+                        preferences.getBoolean("reduced_motion", false)
+                    } else {
+                        null
+                    }
+                )
+            }
 
-            DrawingoTheme(themeMode = themeMode) {
+            DrawingoTheme(
+                themeMode = themeMode,
+                reducedMotionOverride = reducedMotionOverride
+            ) {
                 val navController = rememberNavController()
                 
                 NavHost(navController = navController, startDestination = "canvas") {
@@ -94,6 +106,11 @@ class MainActivity : ComponentActivity() {
                             onThemeModeChange = { mode ->
                                 themeMode = mode
                                 preferences.edit().putString("theme_mode", mode.name).apply()
+                            },
+                            onToggleReducedMotion = { currentEffective ->
+                                val next = !currentEffective
+                                reducedMotionOverride = next
+                                preferences.edit().putBoolean("reduced_motion", next).apply()
                             }
                         )
                     }

@@ -99,12 +99,12 @@ internal fun glossyTokensFor(style: GlossyStyle, darkTheme: Boolean): GlossyVisu
             )
         } else {
             GlossyVisualTokens(
-                bodyGradient = listOf(Color(0xFFFFFFFF), Color(0xFFF8FAFD), Color(0xFFECF0F7)),
-                rimTop = Color.White,
-                rimMid = Color(0xFFDDE2EE),
-                rimBottom = Color(0xFFC2CADB),
-                sheenTopAlpha = 0.88f,
-                bottomBounceAlpha = 0.40f,
+                bodyGradient = listOf(Color(0xFFFFFFFF), Color(0xFFF6F8FC), Color(0xFFE9EEF6)),
+                rimTop = Color(0xFFE4E9F4),
+                rimMid = Color(0xFFD0D8E8),
+                rimBottom = Color(0xFFB6C1D6),
+                sheenTopAlpha = 0.92f,
+                bottomBounceAlpha = 0.45f,
                 shadowColor = Color(0xFF1E2942),
                 contentColor = Color(0xFF161924)
             )

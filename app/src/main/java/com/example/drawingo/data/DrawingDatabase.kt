@@ -8,8 +8,14 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [DrawingProject::class, StrokeEntity::class, LayerEntity::class, DrawingoObjectEntity::class],
-    version = 7,
+    entities = [
+        DrawingProject::class,
+        StrokeEntity::class,
+        LayerEntity::class,
+        DrawingoObjectEntity::class,
+        CanvasStickerEntity::class
+    ],
+    version = 8,
     exportSchema = true
 )
 abstract class DrawingDatabase : RoomDatabase() {
@@ -83,6 +89,30 @@ abstract class DrawingDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `canvas_stickers` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `projectId` INTEGER NOT NULL,
+                        `imagePath` TEXT NOT NULL,
+                        `centerX` REAL NOT NULL,
+                        `centerY` REAL NOT NULL,
+                        `width` REAL NOT NULL,
+                        `height` REAL NOT NULL,
+                        `rotationDegrees` REAL NOT NULL,
+                        `scale` REAL NOT NULL,
+                        `alpha` REAL NOT NULL,
+                        `orderIndex` INTEGER NOT NULL,
+                        FOREIGN KEY(`projectId`) REFERENCES `drawing_projects`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_canvas_stickers_projectId` ON `canvas_stickers` (`projectId`)")
+            }
+        }
+
         fun getDatabase(context: Context): DrawingDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -90,7 +120,7 @@ abstract class DrawingDatabase : RoomDatabase() {
                     DrawingDatabase::class.java,
                     "drawingo_database"
                 )
-                    .addMigrations(MIGRATION_6_7)
+                    .addMigrations(MIGRATION_6_7, MIGRATION_7_8)
                     .build()
                 INSTANCE = instance
                 instance

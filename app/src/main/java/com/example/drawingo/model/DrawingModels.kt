@@ -46,6 +46,45 @@ data class DrawingLayer(
 )
 
 /**
+ * A movable, resizable, rotatable transparent image sticker placed on the drawing canvas.
+ */
+data class CanvasSticker(
+    val id: Long,
+    val imagePath: String,
+    val centerX: Float,
+    val centerY: Float,
+    val width: Float,
+    val height: Float,
+    val rotationDegrees: Float = 0f,
+    val scale: Float = 1.0f,
+    val alpha: Float = 1.0f
+) {
+    fun hitTest(point: Offset): Boolean {
+        val dx = point.x - centerX
+        val dy = point.y - centerY
+        val rad = Math.toRadians(-rotationDegrees.toDouble())
+        val cosA = kotlin.math.cos(rad).toFloat()
+        val sinA = kotlin.math.sin(rad).toFloat()
+        val localX = (dx * cosA - dy * sinA) / scale.coerceAtLeast(0.05f)
+        val localY = (dx * sinA + dy * cosA) / scale.coerceAtLeast(0.05f)
+        val halfW = width / 2f + 12f
+        val halfH = height / 2f + 12f
+        return localX in -halfW..halfW && localY in -halfH..halfH
+    }
+
+    fun transformHandlePosition(): Offset {
+        val halfW = (width * scale) / 2f
+        val halfH = (height * scale) / 2f
+        val rad = Math.toRadians(rotationDegrees.toDouble())
+        val cosA = kotlin.math.cos(rad).toFloat()
+        val sinA = kotlin.math.sin(rad).toFloat()
+        val rx = halfW * cosA - halfH * sinA
+        val ry = halfW * sinA + halfH * cosA
+        return Offset(centerX + rx, centerY + ry)
+    }
+}
+
+/**
  * Drawingo's four-row palette, arranged in hue families down each column.
  */
 object DrawingoPalette {

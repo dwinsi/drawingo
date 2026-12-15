@@ -1,0 +1,660 @@
+package com.example.drawingo.ui.previews
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.Redo
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.Brush
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Crop
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.example.drawingo.ar.ui.DrawingoObjectDockControls
+import com.example.drawingo.designsystem.components.glossy.GlossyChip
+import com.example.drawingo.designsystem.components.glossy.GlossyColorOrb
+import com.example.drawingo.designsystem.components.glossy.GlossyDockSurface
+import com.example.drawingo.designsystem.components.glossy.GlossyIconButton
+import com.example.drawingo.designsystem.components.glossy.GlossyPillButton
+import com.example.drawingo.designsystem.components.glossy.GlossySegmentItem
+import com.example.drawingo.designsystem.components.glossy.GlossySegmentedControl
+import com.example.drawingo.designsystem.components.glossy.GlossyStyle
+import com.example.drawingo.model.DrawingFrame
+import com.example.drawingo.model.DrawingLayer
+import com.example.drawingo.model.DrawingTool
+import com.example.drawingo.model.DrawingoPalette
+import com.example.drawingo.model.DrawnStroke
+import com.example.drawingo.theme.DrawingoTheme
+import com.example.drawingo.theme.DrawingoThemeMode
+import com.example.drawingo.theme.StudioAccentUi
+import com.example.drawingo.theme.StudioControl
+import com.example.drawingo.theme.StudioMutedText
+import com.example.drawingo.theme.StudioOutline
+import com.example.drawingo.theme.StudioSurface
+import com.example.drawingo.theme.StudioText
+import com.example.drawingo.ui.AnimationBottomDock
+import com.example.drawingo.ui.ColorMixerCardContent
+import com.example.drawingo.ui.DrawingViewModel.QuickMagicPreset
+import com.example.drawingo.ui.LayersPanelContent
+import com.example.drawingo.ui.RecentToolCaddy
+import com.example.drawingo.ui.StudioToolDock
+
+/**
+ * 1. Porcelain Gloss Design System Kit (Pure White Light & Obsidian Glass Dark)
+ */
+@Preview(name = "Porcelain Gloss - Light", showBackground = true, widthDp = 390, heightDp = 760)
+@Composable
+fun GlossyDesignSystemLightPreview() {
+    DrawingoTheme(themeMode = DrawingoThemeMode.LIGHT) {
+        GlossyKitShowcase()
+    }
+}
+
+@Preview(name = "Obsidian Glass - Dark", showBackground = true, widthDp = 390, heightDp = 760)
+@Composable
+fun GlossyDesignSystemDarkPreview() {
+    DrawingoTheme(themeMode = DrawingoThemeMode.DARK) {
+        GlossyKitShowcase()
+    }
+}
+
+@Composable
+private fun GlossyKitShowcase() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(StudioSurface)
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Text("Porcelain Gloss Kit", style = MaterialTheme.typography.headlineMedium, color = StudioText)
+
+        // Pill Buttons
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlossyPillButton(
+                text = "New canvas",
+                leadingIcon = Icons.Rounded.Brush,
+                style = GlossyStyle.PrimaryJewel,
+                onClick = {}
+            )
+            GlossyPillButton(
+                text = "From photo",
+                leadingIcon = Icons.Rounded.PhotoLibrary,
+                style = GlossyStyle.Porcelain,
+                onClick = {}
+            )
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlossyPillButton(
+                text = "Selected",
+                leadingIcon = Icons.Rounded.AutoAwesome,
+                style = GlossyStyle.TonalAccent,
+                onClick = {}
+            )
+            GlossyPillButton(
+                text = "Clear",
+                leadingIcon = Icons.Rounded.DeleteSweep,
+                style = GlossyStyle.DestructiveJewel,
+                onClick = {}
+            )
+            GlossyPillButton(
+                text = "Ready",
+                leadingIcon = Icons.Rounded.Check,
+                style = GlossyStyle.SuccessJewel,
+                onClick = {}
+            )
+        }
+
+        // Icon Orbs
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            GlossyIconButton(contentDescription = "Gallery", icon = Icons.Rounded.GridView, onClick = {})
+            GlossyIconButton(contentDescription = "Undo", icon = Icons.AutoMirrored.Rounded.Undo, onClick = {})
+            GlossyIconButton(contentDescription = "Redo", icon = Icons.AutoMirrored.Rounded.Redo, enabled = false, onClick = {})
+            GlossyIconButton(contentDescription = "Layers", icon = Icons.Rounded.Layers, selected = true, onClick = {})
+            GlossyIconButton(contentDescription = "Save", icon = Icons.Rounded.Download, style = GlossyStyle.PrimaryJewel, onClick = {})
+            GlossyIconButton(contentDescription = "Camera", icon = Icons.Rounded.WbSunny, style = GlossyStyle.FrostedCamera, onClick = {})
+        }
+
+        // Segmented Control
+        GlossySegmentedControl(
+            items = listOf(
+                GlossySegmentItem("Size & BG", Icons.Rounded.Crop),
+                GlossySegmentItem("Lighting", Icons.Rounded.WbSunny),
+                GlossySegmentItem("Details", Icons.Rounded.Tune)
+            ),
+            selectedIndex = 0,
+            onSelected = {},
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        // Chips
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GlossyChip(label = "S", selected = false, onClick = {})
+            GlossyChip(label = "M", selected = true, onClick = {})
+            GlossyChip(label = "L", selected = false, onClick = {})
+            GlossyChip(label = "Bounce", leadingIcon = Icons.Rounded.AutoAwesome, selected = true, selectedStyle = GlossyStyle.PrimaryJewel, onClick = {})
+        }
+
+        // Jewel Color Orbs (including Yellow & White contrast check)
+        GlossyDockSurface(shape = RoundedCornerShape(24.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                listOf(
+                    DrawingoPalette.grid[0][0] to "Black",
+                    DrawingoPalette.grid[0][1] to "Red",
+                    DrawingoPalette.grid[0][3] to "Yellow",
+                    DrawingoPalette.grid[0][5] to "Blue",
+                    DrawingoPalette.grid[0][6] to "Purple",
+                    Color.White to "White"
+                ).forEachIndexed { idx, (color, name) ->
+                    GlossyColorOrb(
+                        color = color,
+                        selected = idx == 2 || idx == 4 || idx == 5,
+                        colorName = name,
+                        onClick = {},
+                        touchSize = 46.dp
+                    )
+                }
+            }
+        }
+
+        // Cutout Motion Dock
+        DrawingoObjectDockControls(selectedMotion = "BOUNCE", onMotionSelected = {})
+    }
+}
+
+/**
+ * 2. Pure White Canvas Studio — Collapsed Dock & 2-Cluster Glossy Top HUD
+ */
+@Preview(name = "Canvas Studio - Collapsed Dock", showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+fun CanvasStudioCollapsedPreview() {
+    DrawingoTheme(themeMode = DrawingoThemeMode.LIGHT) {
+        PreviewCanvasScaffold(dockExpanded = false)
+    }
+}
+
+/**
+ * 3. Pure White Canvas Studio — Expanded Dock (9 Tools + Live Material Previews + Size Controls)
+ */
+@Preview(name = "Canvas Studio - Expanded Dock", showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+fun CanvasStudioExpandedPreview() {
+    DrawingoTheme(themeMode = DrawingoThemeMode.LIGHT) {
+        PreviewCanvasScaffold(dockExpanded = true)
+    }
+}
+
+@Composable
+private fun PreviewCanvasScaffold(dockExpanded: Boolean) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.White)
+    ) {
+        // Sample graceful strokes on crisp pure white paper
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val wave1 = Path().apply {
+                moveTo(size.width * 0.14f, size.height * 0.44f)
+                cubicTo(
+                    size.width * 0.34f, size.height * 0.28f,
+                    size.width * 0.62f, size.height * 0.54f,
+                    size.width * 0.84f, size.height * 0.36f
+                )
+            }
+            drawPath(
+                path = wave1,
+                color = Color(0xFF6342AD).copy(alpha = 0.72f),
+                style = Stroke(width = 26f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+            val wave2 = Path().apply {
+                moveTo(size.width * 0.22f, size.height * 0.50f)
+                cubicTo(
+                    size.width * 0.44f, size.height * 0.38f,
+                    size.width * 0.60f, size.height * 0.58f,
+                    size.width * 0.78f, size.height * 0.46f
+                )
+            }
+            drawPath(
+                path = wave2,
+                color = Color(0xFF38BDF8).copy(alpha = 0.62f),
+                style = Stroke(width = 18f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+        }
+
+        // Top 2-cluster glossy HUD preview with centered Saved pill
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 14.dp)
+                .align(Alignment.TopCenter),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                GlossyIconButton(contentDescription = "Gallery", icon = Icons.Rounded.GridView, visualSize = 40.dp, onClick = {})
+                GlossyIconButton(contentDescription = "Undo", icon = Icons.AutoMirrored.Rounded.Undo, visualSize = 38.dp, onClick = {})
+                GlossyIconButton(contentDescription = "Redo", icon = Icons.AutoMirrored.Rounded.Redo, enabled = false, visualSize = 38.dp, onClick = {})
+            }
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(StudioSurface.copy(alpha = 0.94f))
+                    .border(1.dp, StudioOutline, CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Rounded.Check, contentDescription = null, tint = StudioAccentUi, modifier = Modifier.size(14.dp))
+                Text("Saved", color = StudioMutedText, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                GlossyIconButton(contentDescription = "Layers", icon = Icons.Rounded.Layers, visualSize = 38.dp, onClick = {})
+                GlossyIconButton(contentDescription = "Animate", icon = Icons.Rounded.Animation, visualSize = 38.dp, onClick = {})
+                GlossyIconButton(contentDescription = "More", icon = Icons.Rounded.MoreHoriz, visualSize = 40.dp, onClick = {})
+            }
+        }
+
+        RecentToolCaddy(
+            tools = listOf(DrawingTool.WATERCOLOR, DrawingTool.PEN, DrawingTool.ERASER),
+            selectedTool = DrawingTool.WATERCOLOR,
+            isExpanded = false,
+            onToggleExpanded = {},
+            onToolSelected = {},
+            isOnLeft = false,
+            onDrag = {},
+            onDragFinished = {},
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+        )
+
+        StudioToolDock(
+            selectedTool = DrawingTool.WATERCOLOR,
+            selectedStrokeWidth = 28f,
+            selectedEraserWidth = 96f,
+            selectedColor = DrawingoPalette.grid[0][5],
+            isExpanded = dockExpanded,
+            onExpandedChange = {},
+            onColorSelected = {},
+            onToolSelected = {},
+            onStrokeWidthSelected = {},
+            onEraserWidthSelected = {},
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        )
+    }
+}
+
+/**
+ * 4. Animation Bottom Dock Preview (Flipbook + Motion Tabs on Pure White Canvas)
+ */
+@Preview(name = "Animation Dock - Flipbook & Motion", showBackground = true, widthDp = 390, heightDp = 760)
+@Composable
+fun AnimationDockPreview() {
+    DrawingoTheme(themeMode = DrawingoThemeMode.LIGHT) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.White)
+                .padding(vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.Bottom)
+        ) {
+            AnimationBottomDock(
+                selectedTab = 0,
+                currentFrameIndex = 1,
+                frameCount = 4,
+                isPlaying = false,
+                playbackFps = 12,
+                onionSkinEnabled = true,
+                activePresets = emptySet(),
+                canReplay = true,
+                isReplayPlaying = false,
+                replayProgress = 0.45f,
+                onFrameSelect = {},
+                onAddFrame = {},
+                onDuplicateFrame = {},
+                onDeleteFrame = {},
+                onTogglePlayback = {},
+                onPlaybackFpsChange = {},
+                onToggleOnionSkin = {},
+                onTogglePreset = {},
+                onClearPresets = {},
+                onToggleReplay = {},
+                onReplaySeek = {},
+                onResetReplay = {},
+                onClose = {}
+            )
+
+            AnimationBottomDock(
+                selectedTab = 2,
+                currentFrameIndex = 0,
+                frameCount = 2,
+                isPlaying = false,
+                playbackFps = 12,
+                onionSkinEnabled = false,
+                activePresets = setOf(QuickMagicPreset.SPARKLE, QuickMagicPreset.BOUNCE),
+                canReplay = true,
+                isReplayPlaying = false,
+                replayProgress = 0f,
+                onFrameSelect = {},
+                onAddFrame = {},
+                onDuplicateFrame = {},
+                onDeleteFrame = {},
+                onTogglePlayback = {},
+                onPlaybackFpsChange = {},
+                onToggleOnionSkin = {},
+                onTogglePreset = {},
+                onClearPresets = {},
+                onToggleReplay = {},
+                onReplaySeek = {},
+                onResetReplay = {},
+                onClose = {}
+            )
+        }
+    }
+}
+
+/**
+ * 5. Studio Gallery & Passport Sticky Footer Preview (Pure White Surface)
+ */
+@Preview(name = "Gallery & Passport Chrome", showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+fun GalleryAndPassportChromePreview() {
+    DrawingoTheme(themeMode = DrawingoThemeMode.LIGHT) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(StudioSurface)
+                .padding(top = 16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Gallery Header
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        GlossyIconButton(contentDescription = "Back", icon = Icons.AutoMirrored.Rounded.ArrowBack, visualSize = 42.dp, onClick = {})
+                        Column {
+                            Text("DRAWINGO", color = StudioAccentUi, style = MaterialTheme.typography.labelSmall)
+                            Text("Your drawings", color = StudioText, style = MaterialTheme.typography.headlineMedium)
+                        }
+                    }
+                    Text(
+                        text = "4 drawings",
+                        color = StudioMutedText,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(StudioControl)
+                            .border(1.dp, StudioOutline, CircleShape)
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+
+                // Quick-Create Glossy Strip
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    GlossyPillButton(text = "New canvas", leadingIcon = Icons.Rounded.Brush, style = GlossyStyle.PrimaryJewel, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp), onClick = {})
+                    GlossyPillButton(text = "From photo", leadingIcon = Icons.Rounded.PhotoLibrary, style = GlossyStyle.Porcelain, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp), onClick = {})
+                    GlossyPillButton(text = "Cutout Studio", leadingIcon = Icons.Rounded.AutoFixHigh, style = GlossyStyle.Porcelain, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp), onClick = {})
+                    GlossyPillButton(text = "Passport Studio", leadingIcon = Icons.Rounded.Badge, style = GlossyStyle.Porcelain, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp), onClick = {})
+                }
+
+                // Sample 2-column gallery cards
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    listOf("Sunset Sketch" to "Edited Dec 14, 2026", "Watercolor Bird" to "Edited Dec 12, 2026").forEach { (title, date) ->
+                        Card(
+                            modifier = Modifier
+                                .weight(1f)
+                                .shadow(4.dp, RoundedCornerShape(22.dp), ambientColor = Color(0xFF1E2942).copy(alpha = 0.12f)),
+                            shape = RoundedCornerShape(22.dp),
+                            colors = CardDefaults.cardColors(containerColor = StudioSurface),
+                            border = BorderStroke(1.dp, StudioOutline),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Box(modifier = Modifier.fillMaxWidth()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(120.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(StudioControl)
+                                            .border(1.dp, StudioOutline, RoundedCornerShape(14.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Rounded.Brush, contentDescription = null, tint = StudioMutedText, modifier = Modifier.size(30.dp))
+                                    }
+                                    GlossyIconButton(
+                                        contentDescription = "Options",
+                                        icon = Icons.Rounded.MoreHoriz,
+                                        visualSize = 34.dp,
+                                        iconSize = 18.dp,
+                                        restingElevation = 4.dp,
+                                        onClick = {},
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(4.dp)
+                                    )
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(title, style = MaterialTheme.typography.titleSmall, color = StudioText, maxLines = 1)
+                                    Text(date, style = MaterialTheme.typography.bodySmall, color = StudioMutedText, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Passport Studio Sticky Glossy Export Footer
+            GlossyDockSurface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                shape = RoundedCornerShape(24.dp),
+                elevation = 10.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GlossyPillButton(
+                        text = "Open in canvas",
+                        leadingIcon = Icons.AutoMirrored.Rounded.OpenInNew,
+                        style = GlossyStyle.Porcelain,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                        onClick = {}
+                    )
+                    GlossyPillButton(
+                        text = "Save all 3 sizes",
+                        leadingIcon = Icons.Rounded.Download,
+                        style = GlossyStyle.PrimaryJewel,
+                        modifier = Modifier.weight(1f),
+                        onClick = {}
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 6. Visual HSV Color Picker & Glossy Layers Sheet (with Live Vector Thumbnails)
+ */
+@Preview(name = "Visual HSV Color Picker", showBackground = true, widthDp = 390, heightDp = 640)
+@Composable
+fun VisualHsvColorPickerPreview() {
+    DrawingoTheme(themeMode = DrawingoThemeMode.LIGHT) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFFF4F6FA))
+                .padding(20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            ColorMixerCardContent(
+                initialColor = Color(0xFF6342AD),
+                onColorMixed = {},
+                onDismiss = {}
+            )
+        }
+    }
+}
+
+@Preview(name = "Glossy Layers Panel", showBackground = true, widthDp = 390, heightDp = 620)
+@Composable
+fun GlossyLayersPanelPreview() {
+    DrawingoTheme(themeMode = DrawingoThemeMode.LIGHT) {
+        val sampleLayers = listOf(
+            DrawingLayer(
+                id = 1L,
+                name = "Foreground Ink",
+                isVisible = true,
+                opacity = 0.88f,
+                frames = listOf(
+                    DrawingFrame(
+                        strokes = listOf(
+                            DrawnStroke(
+                                id = 1L,
+                                color = Color(0xFF6342AD),
+                                strokeWidth = 18f,
+                                tool = DrawingTool.PEN,
+                                points = listOf(Offset(20f, 80f), Offset(60f, 30f), Offset(110f, 90f), Offset(150f, 40f))
+                            ),
+                            DrawnStroke(
+                                id = 2L,
+                                color = Color(0xFF38BDF8),
+                                strokeWidth = 14f,
+                                tool = DrawingTool.WATERCOLOR,
+                                points = listOf(Offset(30f, 110f), Offset(90f, 70f), Offset(140f, 105f))
+                            )
+                        )
+                    )
+                )
+            ),
+            DrawingLayer(
+                id = 2L,
+                name = "Warm Wash",
+                isVisible = true,
+                opacity = 0.65f,
+                frames = listOf(
+                    DrawingFrame(
+                        strokes = listOf(
+                            DrawnStroke(
+                                id = 3L,
+                                color = Color(0xFFFF8000),
+                                strokeWidth = 28f,
+                                tool = DrawingTool.WATERCOLOR,
+                                points = listOf(Offset(20f, 40f), Offset(120f, 55f), Offset(160f, 120f))
+                            )
+                        )
+                    )
+                )
+            ),
+            DrawingLayer(
+                id = 3L,
+                name = "Sketch Guide",
+                isVisible = false,
+                opacity = 1.0f,
+                frames = listOf(DrawingFrame())
+            )
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(StudioSurface)
+                .padding(20.dp)
+        ) {
+            LayersPanelContent(
+                layers = sampleLayers,
+                selectedLayerId = 1L,
+                currentFrameIndex = 0,
+                onAddLayer = {},
+                onSelectLayer = {},
+                onToggleVisibility = {},
+                onDeleteLayer = {},
+                onOpacityChange = { _, _ -> }
+            )
+        }
+    }
+}

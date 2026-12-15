@@ -71,9 +71,9 @@ fun GlossyDockSurface(
     }
     val rimBrush = remember(darkTheme) {
         if (darkTheme) {
-            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color(0xFF2E3447)))
+            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.20f), Color(0xFF2E3447)))
         } else {
-            Brush.verticalGradient(listOf(Color.White, Color(0xFFDCE2EE)))
+            Brush.verticalGradient(listOf(Color(0xFFE2E7F2), Color(0xFFCAD3E4)))
         }
     }
     val shadowColor = if (darkTheme) Color.Black else Color(0xFF1E2942)
@@ -151,11 +151,11 @@ fun GlossySegmentedControl(
                         role = Role.Tab,
                         onClick = { onSelected(index) }
                     )
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (item.icon != null) {
@@ -163,7 +163,7 @@ fun GlossySegmentedControl(
                             imageVector = item.icon,
                             contentDescription = null,
                             tint = if (selected) StudioText else StudioMutedText,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                     Text(

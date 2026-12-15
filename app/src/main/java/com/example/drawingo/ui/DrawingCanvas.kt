@@ -165,7 +165,8 @@ fun DrawingCanvas(
     onNavigateToPassportScreen: () -> Unit = {},
     modifier: Modifier = Modifier,
     themeMode: DrawingoThemeMode = DrawingoThemeMode.SYSTEM,
-    onThemeModeChange: (DrawingoThemeMode) -> Unit = {}
+    onThemeModeChange: (DrawingoThemeMode) -> Unit = {},
+    onToggleReducedMotion: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val caddyPreferences = remember {
@@ -275,7 +276,7 @@ fun DrawingCanvas(
         drawingReplayProgress = 0f
     }
 
-    val needsContinuousAnimation = activePresets.isNotEmpty() || isDrawingReplayPlaying
+    val needsContinuousAnimation = (activePresets.isNotEmpty() && !reducedMotion) || isDrawingReplayPlaying
     var frameTimeMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(needsContinuousAnimation) {
         if (needsContinuousAnimation) {
@@ -422,7 +423,7 @@ fun DrawingCanvas(
                             activeLayerId = selectedLayerId,
                             currentFrameIndex = currentFrameIndex,
                             onionSkinEnabled = onionSkinEnabled && !isPlayingLocalAnimation,
-                            activePresets = if (isDrawingReplayMode) emptySet() else activePresets,
+                            activePresets = if (isDrawingReplayMode || reducedMotion) emptySet() else activePresets,
                             strokeRevealFractions = strokeRevealFractions,
                             selectedStrokeIds = selectedStrokes,
                             lassoTransform = lassoTransform,
@@ -440,6 +441,7 @@ fun DrawingCanvas(
                 isAnimationDockVisible = showAnimationDock,
                 symmetryMode = symmetryMode,
                 soundEffectsEnabled = soundEffectsEnabled,
+                reducedMotionEnabled = reducedMotion,
                 themeMode = themeMode,
                 toolCaddyOnLeft = toolCaddyOnLeft,
                 viewModel = viewModel,
@@ -470,6 +472,7 @@ fun DrawingCanvas(
                     viewModel.setSoundEffectsEnabled(next)
                     caddyPreferences.edit().putBoolean("sound_effects_enabled", next).apply()
                 },
+                onToggleReducedMotion = { onToggleReducedMotion(reducedMotion) },
                 onSaveEditableProject = {
                     viewModel.saveCurrentProject(viewModel.defaultProjectName(), context) {
                         android.widget.Toast.makeText(
@@ -818,6 +821,7 @@ fun DrawingCanvas(
             LayersBottomSheet(
                 layers = layers,
                 selectedLayerId = selectedLayerId,
+                currentFrameIndex = currentFrameIndex,
                 onDismiss = { showLayersMenu = false },
                 onAddLayer = { viewModel.addLayer() },
                 onSelectLayer = { viewModel.selectLayer(it) },

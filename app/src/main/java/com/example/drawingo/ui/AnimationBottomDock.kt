@@ -64,6 +64,7 @@ import com.example.drawingo.designsystem.components.glossy.GlossySegmentItem
 import com.example.drawingo.designsystem.components.glossy.GlossySegmentedControl
 import com.example.drawingo.designsystem.components.glossy.GlossyStyle
 import com.example.drawingo.designsystem.components.glossy.porcelainGloss
+import com.example.drawingo.theme.LocalReducedMotion
 import com.example.drawingo.theme.StudioAccentSoft
 import com.example.drawingo.theme.StudioAccentUi
 import com.example.drawingo.theme.StudioMutedText
@@ -326,26 +327,36 @@ fun AnimationBottomDock(
                 }
 
                 2 -> {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        PresetButton(
-                            label = stringResource(R.string.anim_motion_off),
-                            icon = Icons.Rounded.Block,
-                            selected = activePresets.isEmpty(),
-                            onClick = onClearPresets
-                        )
-                        QuickMagicPreset.entries.forEach { preset ->
-                            PresetButton(
-                                label = preset.shortLabel,
-                                icon = preset.icon,
-                                selected = activePresets.contains(preset),
-                                onClick = { onTogglePreset(preset) }
+                    val reducedMotion = LocalReducedMotion.current
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (reducedMotion) {
+                            Text(
+                                text = "Reduced motion is on — continuous effects are paused.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = StudioMutedText
                             )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            PresetButton(
+                                label = stringResource(R.string.anim_motion_off),
+                                icon = Icons.Rounded.Block,
+                                selected = activePresets.isEmpty(),
+                                onClick = onClearPresets
+                            )
+                            QuickMagicPreset.entries.forEach { preset ->
+                                PresetButton(
+                                    label = preset.shortLabel,
+                                    icon = preset.icon,
+                                    selected = activePresets.contains(preset),
+                                    onClick = { onTogglePreset(preset) }
+                                )
+                            }
                         }
                     }
                 }

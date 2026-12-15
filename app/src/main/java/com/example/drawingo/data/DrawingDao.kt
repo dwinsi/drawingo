@@ -46,12 +46,22 @@ interface DrawingDao {
     @Query("DELETE FROM strokes WHERE projectId = :projectId")
     suspend fun deleteStrokesForProject(projectId: Long)
 
+    @Query("SELECT * FROM canvas_stickers WHERE projectId = :projectId ORDER BY orderIndex ASC")
+    suspend fun getStickersForProject(projectId: Long): List<CanvasStickerEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertStickers(stickers: List<CanvasStickerEntity>)
+
+    @Query("DELETE FROM canvas_stickers WHERE projectId = :projectId")
+    suspend fun deleteStickersForProject(projectId: Long)
+
     /** Replaces a project's editable content atomically so interruption cannot leave a partial project. */
     @Transaction
     suspend fun saveProjectContent(
         project: DrawingProject,
         layers: List<LayerEntity>,
-        strokes: List<StrokeEntity>
+        strokes: List<StrokeEntity>,
+        stickers: List<CanvasStickerEntity> = emptyList()
     ): Long {
         val projectId = if (project.id == 0L) {
             insertProject(project)
@@ -62,6 +72,7 @@ interface DrawingDao {
 
         deleteStrokesForProject(projectId)
         deleteLayersForProject(projectId)
+        deleteStickersForProject(projectId)
 
         val savedLayerIds = insertLayers(layers.map { it.copy(id = 0, projectId = projectId) })
         insertStrokes(strokes.map { stroke ->
@@ -73,6 +84,13 @@ interface DrawingDao {
                 layerId = mappedLayerId
             )
         })
+        if (stickers.isNotEmpty()) {
+            insertStickers(
+                stickers.mapIndexed { index, sticker ->
+                    sticker.copy(id = 0, projectId = projectId, orderIndex = index)
+                }
+            )
+        }
         return projectId
     }
 }

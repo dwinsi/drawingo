@@ -18,6 +18,7 @@ class DrawingDaoUnitTest {
         private val projects = mutableMapOf<Long, DrawingProject>()
         private val layers = mutableMapOf<Long, MutableList<LayerEntity>>()
         private val strokes = mutableMapOf<Long, MutableList<StrokeEntity>>()
+        private val stickers = mutableMapOf<Long, MutableList<CanvasStickerEntity>>()
         private var idCounter = 1L
 
         override fun getAllProjects(): Flow<List<DrawingProject>> {
@@ -85,6 +86,23 @@ class DrawingDaoUnitTest {
 
         override suspend fun deleteStrokesForProject(projectId: Long) {
             strokes.remove(projectId)
+        }
+
+        override suspend fun getStickersForProject(projectId: Long): List<CanvasStickerEntity> {
+            return stickers[projectId] ?: emptyList()
+        }
+
+        override suspend fun insertStickers(stickers: List<CanvasStickerEntity>) {
+            if (stickers.isEmpty()) return
+            val projectId = stickers.first().projectId
+            val list = this.stickers.getOrPut(projectId) { mutableListOf() }
+            for (sticker in stickers) {
+                list.add(sticker.copy(id = idCounter++))
+            }
+        }
+
+        override suspend fun deleteStickersForProject(projectId: Long) {
+            this.stickers.remove(projectId)
         }
     }
 

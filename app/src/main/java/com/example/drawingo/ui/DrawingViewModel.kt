@@ -8,6 +8,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.drawingo.audio.SoundManager
+import com.example.drawingo.data.CanvasStickerEntity
+import com.example.drawingo.model.CanvasSticker
 import com.example.drawingo.model.DrawingTool
 import com.example.drawingo.model.DrawingoPalette
 import com.example.drawingo.model.DrawnStroke
@@ -117,6 +119,26 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
     private val _textPromptPosition = MutableStateFlow(Offset.Zero)
     val textPromptPosition: StateFlow<Offset> = _textPromptPosition.asStateFlow()
 
+    private data class CanvasSnapshot(
+        val layers: List<com.example.drawingo.model.DrawingLayer>,
+        val stickers: List<CanvasSticker>
+    )
+
+    private enum class StickerDragMode { MOVE, TRANSFORM }
+
+    private val _stickers = MutableStateFlow<List<CanvasSticker>>(emptyList())
+    val stickers: StateFlow<List<CanvasSticker>> = _stickers.asStateFlow()
+
+    private val _selectedStickerId = MutableStateFlow<Long?>(null)
+    val selectedStickerId: StateFlow<Long?> = _selectedStickerId.asStateFlow()
+
+    private var activeStickerPointerId: Long? = null
+    private var activeStickerDragId: Long? = null
+    private var activeStickerDragMode: StickerDragMode? = null
+    private var lastStickerPointerPos: Offset? = null
+    private var stickerDragInitialAngleDeg: Float = 0f
+    private var stickerDragStartRotationDeg: Float = 0f
+
     fun createNewProject() {
         _currentProjectId.value = null
         
@@ -127,8 +149,10 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
         _isPlayingLocalAnimation.value = false
         _activePresets.value = emptySet()
         _backgroundImagePath.value = null
+        _stickers.value = emptyList()
+        _selectedStickerId.value = null
         
-        _completedStrokes.value = emptyList() // We can keep this for flat drawing or replace it. Actually we should remove it and use layers.strokes.
+        _completedStrokes.value = emptyList()
         _activeStrokes.value = emptyMap()
         _undoStack.value = emptyList()
         _redoStack.value = emptyList()
@@ -153,6 +177,7 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
             
             val layerEntities = drawingDao.getLayersForProject(projectId)
             val strokeEntities = drawingDao.getStrokesForProject(projectId)
+            val stickerEntities = drawingDao.getStickersForProject(projectId)
             
             val strokesByLayerAndFrame = strokeEntities.groupBy { Pair(it.layerId, it.frameIndex) }
             
@@ -179,6 +204,20 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
 
             _layers.value = if (loadedLayers.isNotEmpty()) loadedLayers else listOf(com.example.drawingo.model.DrawingLayer(id = System.currentTimeMillis(), name = "Layer 1"))
             _selectedLayerId.value = _layers.value.first().id
+            _stickers.value = stickerEntities.map { entity ->
+                CanvasSticker(
+                    id = strokeIdGenerator.getAndIncrement(),
+                    imagePath = entity.imagePath,
+                    centerX = entity.centerX,
+                    centerY = entity.centerY,
+                    width = entity.width,
+                    height = entity.height,
+                    rotationDegrees = entity.rotationDegrees,
+                    scale = entity.scale,
+                    alpha = entity.alpha
+                )
+            }
+            _selectedStickerId.value = null
             _currentFrameIndex.value = 0
             _isPlayingLocalAnimation.value = false
             _activePresets.value = emptySet()
@@ -284,7 +323,22 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
                 }
             }
 
-            val newId = drawingDao.saveProjectContent(project, layerEntities, strokeEntities)
+            val stickerEntities = _stickers.value.mapIndexed { index, sticker ->
+                CanvasStickerEntity(
+                    projectId = 0,
+                    imagePath = sticker.imagePath,
+                    centerX = sticker.centerX,
+                    centerY = sticker.centerY,
+                    width = sticker.width,
+                    height = sticker.height,
+                    rotationDegrees = sticker.rotationDegrees,
+                    scale = sticker.scale,
+                    alpha = sticker.alpha,
+                    orderIndex = index
+                )
+            }
+
+            val newId = drawingDao.saveProjectContent(project, layerEntities, strokeEntities, stickerEntities)
             _currentProjectId.value = newId
 
             if (context != null) {
@@ -319,7 +373,8 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
                 strokes = visibleStrokes,
                 screenWidth = width,
                 screenHeight = height,
-                backgroundImagePath = _backgroundImagePath.value
+                backgroundImagePath = _backgroundImagePath.value,
+                stickers = _stickers.value
             )
         }
 
@@ -427,11 +482,13 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
         }
 
         viewModelScope.launch {
-            combine(_layers, _backgroundImagePath) { layers, backgroundPath -> layers to backgroundPath }
+            combine(_layers, _backgroundImagePath, _stickers) { layers, backgroundPath, stickers ->
+                Triple(layers, backgroundPath, stickers)
+            }
                 .drop(1)
                 .filter { !isLoadingProject }
-                .onEach { (layers, backgroundPath) ->
-                    if (hasProjectContent(layers, backgroundPath)) {
+                .onEach { (layers, backgroundPath, stickers) ->
+                    if (hasProjectContent(layers, backgroundPath, stickers)) {
                         projectEditRevision += 1
                         _projectSaveStatus.value = ProjectSaveStatus.SAVING
                     }
@@ -439,17 +496,18 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
                 .debounce(750)
                 .collect {
                     if (isLoadingProject) return@collect
-                    if (hasProjectContent(_layers.value, _backgroundImagePath.value)) saveAutomatically()
+                    if (hasProjectContent(_layers.value, _backgroundImagePath.value, _stickers.value)) saveAutomatically()
                 }
         }
     }
 
     private fun hasProjectContent(
         layers: List<com.example.drawingo.model.DrawingLayer>,
-        backgroundPath: String?
+        backgroundPath: String?,
+        stickers: List<CanvasSticker> = _stickers.value
     ): Boolean {
         val hasDrawing = layers.any { layer -> layer.frames.any { it.strokes.isNotEmpty() } }
-        return _currentProjectId.value != null || hasDrawing || backgroundPath != null || layers.size > 1
+        return _currentProjectId.value != null || hasDrawing || backgroundPath != null || stickers.isNotEmpty() || layers.size > 1
     }
 
     fun setApplicationContext(context: Context) {
@@ -460,7 +518,7 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
     fun saveAutomaticallyNow() {
         val layers = _layers.value
         val hasDrawing = layers.any { layer -> layer.frames.any { it.strokes.isNotEmpty() } }
-        if (_currentProjectId.value != null || hasDrawing || _backgroundImagePath.value != null || layers.size > 1) {
+        if (_currentProjectId.value != null || hasDrawing || _backgroundImagePath.value != null || _stickers.value.isNotEmpty() || layers.size > 1) {
             saveAutomatically()
         }
     }
@@ -816,9 +874,95 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
         }
     }
 
-    // Undo and Redo Stacks (Global for now)
-    private val _undoStack = MutableStateFlow<List<List<com.example.drawingo.model.DrawingLayer>>>(emptyList())
-    private val _redoStack = MutableStateFlow<List<List<com.example.drawingo.model.DrawingLayer>>>(emptyList())
+    /**
+     * Saves a transparent cutout PNG into internal storage and drops it onto the active canvas
+     * as a movable, resizable, rotatable sticker without erasing the user's current drawing.
+     */
+    fun addStickerBitmap(context: Context, bitmap: Bitmap) {
+        val appContext = context.applicationContext
+        val intrinsicW = bitmap.width.coerceAtLeast(1)
+        val intrinsicH = bitmap.height.coerceAtLeast(1)
+        viewModelScope.launch {
+            val savedPath = withContext(Dispatchers.IO) {
+                try {
+                    val directory = File(appContext.filesDir, "stickers").apply { mkdirs() }
+                    val file = File(directory, "sticker_${System.currentTimeMillis()}.png")
+                    FileOutputStream(file).use { out ->
+                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                    }
+                    file.absolutePath
+                } catch (_: Exception) {
+                    null
+                }
+            } ?: return@launch
+
+            addStickerForPath(savedPath, intrinsicW.toFloat(), intrinsicH.toFloat())
+            playFeedbackChime()
+        }
+    }
+
+    fun addStickerForPath(imagePath: String, intrinsicWidth: Float, intrinsicHeight: Float) {
+        val canvasW = if (screenWidth > 0f) screenWidth else 1080f
+        val canvasH = if (screenHeight > 0f) screenHeight else 1920f
+        val maxSide = minOf(canvasW, canvasH) * 0.42f
+        val fitScale = minOf(maxSide / intrinsicWidth.coerceAtLeast(1f), maxSide / intrinsicHeight.coerceAtLeast(1f))
+        val targetW = (intrinsicWidth * fitScale).coerceAtLeast(96f)
+        val targetH = (intrinsicHeight * fitScale).coerceAtLeast(96f)
+
+        // Slight cascade offset when adding multiple stickers so each one is easy to grab
+        val cascade = (_stickers.value.size % 5) * 24f
+        val viewCenter = toCanvasCoordinate(Offset(canvasW / 2f + cascade, canvasH / 2f + cascade))
+
+        val newSticker = CanvasSticker(
+            id = strokeIdGenerator.getAndIncrement(),
+            imagePath = imagePath,
+            centerX = viewCenter.x,
+            centerY = viewCenter.y,
+            width = targetW,
+            height = targetH
+        )
+        pushUndoState()
+        _stickers.value = _stickers.value + newSticker
+        _selectedStickerId.value = newSticker.id
+    }
+
+    fun selectSticker(stickerId: Long?) {
+        _selectedStickerId.value = stickerId
+    }
+
+    fun duplicateSelectedSticker() {
+        val currentId = _selectedStickerId.value ?: return
+        val existing = _stickers.value.firstOrNull { it.id == currentId } ?: return
+        val copy = existing.copy(
+            id = strokeIdGenerator.getAndIncrement(),
+            centerX = existing.centerX + 36f,
+            centerY = existing.centerY + 36f
+        )
+        pushUndoState()
+        _stickers.value = _stickers.value + copy
+        _selectedStickerId.value = copy.id
+        playFeedbackPop()
+    }
+
+    fun bringSelectedStickerToFront() {
+        val currentId = _selectedStickerId.value ?: return
+        val existing = _stickers.value.firstOrNull { it.id == currentId } ?: return
+        if (_stickers.value.lastOrNull()?.id == currentId) return
+        pushUndoState()
+        _stickers.value = _stickers.value.filterNot { it.id == currentId } + existing
+    }
+
+    fun deleteSelectedSticker() {
+        val currentId = _selectedStickerId.value ?: return
+        if (_stickers.value.none { it.id == currentId }) return
+        pushUndoState()
+        _stickers.value = _stickers.value.filterNot { it.id == currentId }
+        _selectedStickerId.value = null
+    }
+
+    // Undo and Redo Stacks (Layers + Movable Stickers)
+    private val _undoStack = MutableStateFlow<List<CanvasSnapshot>>(emptyList())
+    private val _redoStack = MutableStateFlow<List<CanvasSnapshot>>(emptyList())
 
     private val _canUndo = MutableStateFlow(false)
     val canUndo: StateFlow<Boolean> = _canUndo.asStateFlow()
@@ -850,6 +994,9 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
         }
         if (_selectedTool.value == DrawingTool.LASSO && tool != DrawingTool.LASSO) {
             applyLassoTransformIfAny()
+        }
+        if (tool != DrawingTool.LASSO) {
+            _selectedStickerId.value = null
         }
         _selectedTool.value = tool
         _recentTools.value = (listOf(tool) + _recentTools.value.filterNot { it == tool }).take(3)
@@ -904,7 +1051,8 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
     }
 
     private fun pushUndoState() {
-        val updatedUndo = (_undoStack.value + listOf(_layers.value)).takeLast(MAX_UNDO_DEPTH)
+        val snapshot = CanvasSnapshot(layers = _layers.value, stickers = _stickers.value)
+        val updatedUndo = (_undoStack.value + snapshot).takeLast(MAX_UNDO_DEPTH)
         _undoStack.value = updatedUndo
         _redoStack.value = emptyList()
         updateUndoRedoStates()
@@ -915,12 +1063,15 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
         if (currentUndo.isNotEmpty()) {
             _selectedStrokes.value = emptySet()
             _lassoTransform.value = Offset.Zero
-            
+            _selectedStickerId.value = null
+
             val previousState = currentUndo.last()
             val newUndo = currentUndo.dropLast(1)
-            _redoStack.value = (_redoStack.value + listOf(_layers.value)).takeLast(MAX_UNDO_DEPTH)
+            val currentSnapshot = CanvasSnapshot(layers = _layers.value, stickers = _stickers.value)
+            _redoStack.value = (_redoStack.value + currentSnapshot).takeLast(MAX_UNDO_DEPTH)
             _undoStack.value = newUndo
-            _layers.value = previousState
+            _layers.value = previousState.layers
+            _stickers.value = previousState.stickers
             updateUndoRedoStates()
         }
     }
@@ -930,12 +1081,15 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
         if (currentRedo.isNotEmpty()) {
             _selectedStrokes.value = emptySet()
             _lassoTransform.value = Offset.Zero
-            
+            _selectedStickerId.value = null
+
             val nextState = currentRedo.last()
             val newRedo = currentRedo.dropLast(1)
-            _undoStack.value = (_undoStack.value + listOf(_layers.value)).takeLast(MAX_UNDO_DEPTH)
+            val currentSnapshot = CanvasSnapshot(layers = _layers.value, stickers = _stickers.value)
+            _undoStack.value = (_undoStack.value + currentSnapshot).takeLast(MAX_UNDO_DEPTH)
             _redoStack.value = newRedo
-            _layers.value = nextState
+            _layers.value = nextState.layers
+            _stickers.value = nextState.stickers
             updateUndoRedoStates()
         }
     }
@@ -967,6 +1121,63 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
 
         val tool = _selectedTool.value
         val canvasPos = toCanvasCoordinate(screenPosition)
+
+        // 1. Check active movable sticker handle / drag interaction first
+        val currentSelectedSticker = _selectedStickerId.value?.let { id ->
+            _stickers.value.firstOrNull { it.id == id }
+        }
+        if (currentSelectedSticker != null) {
+            val handlePos = currentSelectedSticker.transformHandlePosition()
+            val handleRadius = 56f / _canvasScale.value.coerceAtLeast(0.5f)
+            val distSq = com.example.drawingo.util.ShapeFillUtils.distanceSquared(canvasPos, handlePos)
+            if (distSq <= handleRadius * handleRadius) {
+                pushUndoState()
+                activeStickerPointerId = pointerId
+                activeStickerDragId = currentSelectedSticker.id
+                activeStickerDragMode = StickerDragMode.TRANSFORM
+                lastStickerPointerPos = canvasPos
+                stickerDragInitialAngleDeg = Math.toDegrees(
+                    kotlin.math.atan2(
+                        (canvasPos.y - currentSelectedSticker.centerY).toDouble(),
+                        (canvasPos.x - currentSelectedSticker.centerX).toDouble()
+                    )
+                ).toFloat()
+                stickerDragStartRotationDeg = currentSelectedSticker.rotationDegrees
+                return
+            }
+            if (currentSelectedSticker.hitTest(canvasPos)) {
+                pushUndoState()
+                activeStickerPointerId = pointerId
+                activeStickerDragId = currentSelectedSticker.id
+                activeStickerDragMode = StickerDragMode.MOVE
+                lastStickerPointerPos = canvasPos
+                return
+            }
+            // Tapped outside currently selected sticker -> check if tapping another sticker, else deselect
+            val otherSticker = _stickers.value.reversed().firstOrNull { it.hitTest(canvasPos) }
+            if (otherSticker != null) {
+                _selectedStickerId.value = otherSticker.id
+                pushUndoState()
+                activeStickerPointerId = pointerId
+                activeStickerDragId = otherSticker.id
+                activeStickerDragMode = StickerDragMode.MOVE
+                lastStickerPointerPos = canvasPos
+                return
+            }
+            _selectedStickerId.value = null
+            if (tool == DrawingTool.LASSO) return
+        } else if (tool == DrawingTool.LASSO && _selectedStrokes.value.isEmpty()) {
+            val tappedSticker = _stickers.value.reversed().firstOrNull { it.hitTest(canvasPos) }
+            if (tappedSticker != null) {
+                _selectedStickerId.value = tappedSticker.id
+                pushUndoState()
+                activeStickerPointerId = pointerId
+                activeStickerDragId = tappedSticker.id
+                activeStickerDragMode = StickerDragMode.MOVE
+                lastStickerPointerPos = canvasPos
+                return
+            }
+        }
 
         if (tool == DrawingTool.FILL) {
             fillEnclosedShape(canvasPos)
@@ -1138,6 +1349,39 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
     }
 
     fun onPointerMove(pointerId: Long, screenPosition: Offset, pressure: Float = 1.0f) {
+        if (activeStickerPointerId == pointerId && activeStickerDragId != null) {
+            val canvasPos = toCanvasCoordinate(screenPosition)
+            val targetId = activeStickerDragId ?: return
+            when (activeStickerDragMode) {
+                StickerDragMode.MOVE -> {
+                    val last = lastStickerPointerPos ?: canvasPos
+                    val dx = canvasPos.x - last.x
+                    val dy = canvasPos.y - last.y
+                    lastStickerPointerPos = canvasPos
+                    _stickers.value = _stickers.value.map { sticker ->
+                        if (sticker.id == targetId) {
+                            sticker.copy(centerX = sticker.centerX + dx, centerY = sticker.centerY + dy)
+                        } else sticker
+                    }
+                }
+                StickerDragMode.TRANSFORM -> {
+                    _stickers.value = _stickers.value.map { sticker ->
+                        if (sticker.id == targetId) {
+                            val dx = canvasPos.x - sticker.centerX
+                            val dy = canvasPos.y - sticker.centerY
+                            val dist = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                            val baseHalfDiag = kotlin.math.hypot((sticker.width / 2f).toDouble(), (sticker.height / 2f).toDouble()).toFloat().coerceAtLeast(1f)
+                            val newScale = (dist / baseHalfDiag).coerceIn(0.25f, 4.0f)
+                            val currentAngleDeg = Math.toDegrees(kotlin.math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
+                            val newRotation = stickerDragStartRotationDeg + (currentAngleDeg - stickerDragInitialAngleDeg)
+                            sticker.copy(scale = newScale, rotationDegrees = newRotation)
+                        } else sticker
+                    }
+                }
+                null -> Unit
+            }
+            return
+        }
 
         val currentStroke = _activeStrokes.value[pointerId] ?: return
         val canvasPos = toCanvasCoordinate(screenPosition)
@@ -1197,6 +1441,13 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
 
     fun onPointerUp(pointerId: Long, screenPosition: Offset? = null) {
         pointerDownCanvasPos = null
+        if (activeStickerPointerId == pointerId) {
+            activeStickerPointerId = null
+            activeStickerDragId = null
+            activeStickerDragMode = null
+            lastStickerPointerPos = null
+            return
+        }
         
         val activeStroke = _activeStrokes.value[pointerId] ?: return
         _activeStrokes.value = _activeStrokes.value - pointerId
@@ -1377,6 +1628,12 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
 
     fun onPointerCancel(pointerId: Long) {
         pointerDownCanvasPos = null
+        if (activeStickerPointerId == pointerId) {
+            activeStickerPointerId = null
+            activeStickerDragId = null
+            activeStickerDragMode = null
+            lastStickerPointerPos = null
+        }
         _activeStrokes.value = _activeStrokes.value - pointerId
         _isDrawing.value = _activeStrokes.value.isNotEmpty()
     }

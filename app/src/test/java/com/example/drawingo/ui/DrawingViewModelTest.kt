@@ -20,6 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+import com.example.drawingo.data.CanvasStickerEntity
 import com.example.drawingo.data.DrawingDao
 import com.example.drawingo.data.DrawingProject
 import com.example.drawingo.data.LayerEntity
@@ -48,6 +49,9 @@ class DrawingViewModelTest {
         override suspend fun getStrokesForProject(projectId: Long): List<StrokeEntity> = emptyList()
         override suspend fun insertStrokes(strokes: List<StrokeEntity>) {}
         override suspend fun deleteStrokesForProject(projectId: Long) {}
+        override suspend fun getStickersForProject(projectId: Long): List<CanvasStickerEntity> = emptyList()
+        override suspend fun insertStickers(stickers: List<CanvasStickerEntity>) {}
+        override suspend fun deleteStickersForProject(projectId: Long) {}
     }
 
     @Before
