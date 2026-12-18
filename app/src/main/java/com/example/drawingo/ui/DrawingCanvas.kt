@@ -109,6 +109,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -125,6 +126,7 @@ import com.example.drawingo.designsystem.components.glossy.GlossyPillButton
 import com.example.drawingo.designsystem.components.glossy.GlossyStyle
 import com.example.drawingo.designsystem.components.glossy.porcelainGloss
 import com.example.drawingo.model.CanvasPaperStyle
+import com.example.drawingo.model.CanvasSticker
 import com.example.drawingo.model.DrawingTool
 import com.example.drawingo.model.DrawingoPalette
 import com.example.drawingo.model.DrawnStroke
@@ -220,7 +222,6 @@ fun DrawingCanvas(
     var showClearConfirmDialog by remember { mutableStateOf(false) }
     var showAppearanceDialog by remember { mutableStateOf(false) }
 
-    val soundEffectsEnabled by viewModel.soundEffectsEnabled.collectAsState()
     val showTextPrompt by viewModel.showTextPrompt.collectAsState()
     val textPromptInitialValue by viewModel.textPromptInitialValue.collectAsState()
 
@@ -249,6 +250,8 @@ fun DrawingCanvas(
     val onionSkinEnabled by viewModel.onionSkinEnabled.collectAsState()
     val activePresets by viewModel.activePresets.collectAsState()
     val backgroundImagePath by viewModel.backgroundImagePath.collectAsState()
+    val stickers by viewModel.stickers.collectAsState()
+    val selectedStickerId by viewModel.selectedStickerId.collectAsState()
 
     // Async decode of background reference image off the UI thread (prevents per-frame disk I/O in Canvas)
     val backgroundImageBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = backgroundImagePath) {
@@ -258,6 +261,26 @@ fun DrawingCanvas(
             withContext(Dispatchers.IO) {
                 runCatching { BitmapFactory.decodeFile(backgroundImagePath)?.asImageBitmap() }.getOrNull()
             }
+        }
+    }
+
+    // Async decode unique sticker images off Main; keyed only on distinct paths so dragging stays 60fps
+    val uniqueStickerPaths = remember(stickers) { stickers.map { it.imagePath }.distinct() }
+    val stickerBitmaps by produceState<Map<String, ImageBitmap>>(initialValue = emptyMap(), key1 = uniqueStickerPaths) {
+        val current = value
+        val missingPaths = uniqueStickerPaths.filterNot { it in current }
+        if (missingPaths.isEmpty()) {
+            value = current.filterKeys { it in uniqueStickerPaths }
+        } else {
+            val decoded = withContext(Dispatchers.IO) {
+                buildMap<String, ImageBitmap> {
+                    for (path in missingPaths) {
+                        val bmp = runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
+                        if (bmp != null) put(path, bmp)
+                    }
+                }
+            }
+            value = (current + decoded).filterKeys { it in uniqueStickerPaths }
         }
     }
 
@@ -371,12 +394,54 @@ fun DrawingCanvas(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawPaperStyle(selectedPaperStyle)
             }
+
+            // Render Background Photo & Movable Stickers below user strokes (protected from Eraser BlendMode.Clear)
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                withTransform({
+                    translate(canvasOffsetX, canvasOffsetY)
+                    scale(canvasScale, canvasScale, pivot = Offset.Zero)
+                }) {
+                    val bgBitmap = backgroundImageBitmap
+                    if (bgBitmap != null) {
+                        val imgScale = minOf(size.width / bgBitmap.width, size.height / bgBitmap.height)
+                        val drawWidth = bgBitmap.width * imgScale
+                        val drawHeight = bgBitmap.height * imgScale
+                        val left = (size.width - drawWidth) / 2f
+                        val top = (size.height - drawHeight) / 2f
+
+                        withTransform({
+                            translate(left, top)
+                            scale(imgScale, imgScale, pivot = Offset.Zero)
+                        }) {
+                            drawImage(image = bgBitmap)
+                        }
+                    }
+
+                    for (sticker in stickers) {
+                        val stickerImg = stickerBitmaps[sticker.imagePath] ?: continue
+                        val targetW = sticker.width.toInt().coerceAtLeast(1)
+                        val targetH = sticker.height.toInt().coerceAtLeast(1)
+                        withTransform({
+                            translate(sticker.centerX, sticker.centerY)
+                            rotate(sticker.rotationDegrees, pivot = Offset.Zero)
+                            scale(sticker.scale, sticker.scale, pivot = Offset.Zero)
+                        }) {
+                            drawImage(
+                                image = stickerImg,
+                                dstOffset = IntOffset(-targetW / 2, -targetH / 2),
+                                dstSize = IntSize(targetW, targetH),
+                                alpha = sticker.alpha.coerceIn(0f, 1f)
+                            )
+                        }
+                    }
+                }
+            }
             
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        // Needed for BlendMode.Clear to work properly without clearing the window background
+                        // Needed for BlendMode.Clear to work properly without clearing the window background or stickers
                         compositingStrategy = CompositingStrategy.Offscreen
                     }
             ) {
@@ -385,23 +450,6 @@ fun DrawingCanvas(
                     translate(canvasOffsetX, canvasOffsetY)
                     scale(canvasScale, canvasScale, pivot = Offset.Zero)
                 }) {
-                        val bgBitmap = backgroundImageBitmap
-                        if (bgBitmap != null) {
-                            // Scale to fit center
-                            val imgScale = minOf(size.width / bgBitmap.width, size.height / bgBitmap.height)
-                            val drawWidth = bgBitmap.width * imgScale
-                            val drawHeight = bgBitmap.height * imgScale
-                            val left = (size.width - drawWidth) / 2f
-                            val top = (size.height - drawHeight) / 2f
-
-                            withTransform({
-                                translate(left, top)
-                                scale(imgScale, imgScale, pivot = Offset.Zero)
-                            }) {
-                                drawImage(image = bgBitmap)
-                            }
-                        }
-                        
                         if (symmetryMode != com.example.drawingo.model.SymmetryMode.NONE) {
                             val midX = size.width / 2f
                             val midY = size.height / 2f
@@ -431,6 +479,26 @@ fun DrawingCanvas(
                         )
                 }
             }
+
+            // Active Sticker Selection Frame & Resize/Rotate Handle (rendered above doodles for clarity)
+            val activeSelectedSticker = selectedStickerId?.let { id ->
+                stickers.firstOrNull { it.id == id }
+            }
+            if (activeSelectedSticker != null && !isZenMode) {
+                val selectionAccent = StudioAccentUi
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    withTransform({
+                        translate(canvasOffsetX, canvasOffsetY)
+                        scale(canvasScale, canvasScale, pivot = Offset.Zero)
+                    }) {
+                        drawStickerSelectionOverlay(
+                            sticker = activeSelectedSticker,
+                            accentColor = selectionAccent,
+                            canvasScale = canvasScale
+                        )
+                    }
+                }
+            }
         }
 
         // Minimal 2-Cluster Glossy Top HUD (always reachable, gently fades while drawing)
@@ -440,7 +508,6 @@ fun DrawingCanvas(
                 canRedo = canRedo,
                 isAnimationDockVisible = showAnimationDock,
                 symmetryMode = symmetryMode,
-                soundEffectsEnabled = soundEffectsEnabled,
                 reducedMotionEnabled = reducedMotion,
                 themeMode = themeMode,
                 toolCaddyOnLeft = toolCaddyOnLeft,
@@ -467,11 +534,6 @@ fun DrawingCanvas(
                         .putFloat("tool_caddy_offset_y_dp", 0f)
                         .apply()
                 },
-                onToggleSoundEffects = {
-                    val next = !soundEffectsEnabled
-                    viewModel.setSoundEffectsEnabled(next)
-                    caddyPreferences.edit().putBoolean("sound_effects_enabled", next).apply()
-                },
                 onToggleReducedMotion = { onToggleReducedMotion(reducedMotion) },
                 onSaveEditableProject = {
                     viewModel.saveCurrentProject(viewModel.defaultProjectName(), context) {
@@ -493,13 +555,15 @@ fun DrawingCanvas(
                     val targetWidth = viewModel.screenWidth.toInt().coerceAtLeast(100)
                     val targetHeight = viewModel.screenHeight.toInt().coerceAtLeast(100)
                     val bgPathSnapshot = backgroundImagePath
+                    val stickersSnapshot = stickers
                     mainScope.launch {
                         val savedUri = withContext(Dispatchers.Default) {
                             val bitmap = CanvasBitmapUtils.createBitmapFromStrokes(
                                 strokes = visibleStrokes,
                                 screenWidth = targetWidth,
                                 screenHeight = targetHeight,
-                                backgroundImagePath = bgPathSnapshot
+                                backgroundImagePath = bgPathSnapshot,
+                                stickers = stickersSnapshot
                             )
                             try {
                                 withContext(Dispatchers.IO) {
@@ -529,6 +593,36 @@ fun DrawingCanvas(
                     .padding(horizontal = 12.dp, vertical = 10.dp)
                     .align(Alignment.TopCenter)
                     .graphicsLayer { alpha = controlsAlpha }
+            )
+        }
+
+        // Floating Porcelain Gloss Sticker Action Bar above the bottom dock
+        val stickerDockOffsetDp = with(LocalDensity.current) {
+            if (toolDockHeightPx > 0) toolDockHeightPx.toDp() + 12.dp else 108.dp
+        }
+        val canBringStickerToFront = selectedStickerId != null && stickers.size > 1 && stickers.lastOrNull()?.id != selectedStickerId
+        AnimatedVisibility(
+            visible = !isZenMode && !showAnimationDock && selectedStickerId != null,
+            enter = fadeIn(tween(if (reducedMotion) 0 else 160)) + slideInVertically(initialOffsetY = { it / 2 }),
+            exit = fadeOut(tween(if (reducedMotion) 0 else 160)) + slideOutVertically(targetOffsetY = { it / 2 }),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = stickerDockOffsetDp)
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Main)
+                            event.changes.forEach { it.consume() }
+                        }
+                    }
+                }
+        ) {
+            GlossyStickerActionBar(
+                canBringToFront = canBringStickerToFront,
+                onDuplicate = { viewModel.duplicateSelectedSticker() },
+                onBringToFront = { viewModel.bringSelectedStickerToFront() },
+                onDelete = { viewModel.deleteSelectedSticker() },
+                onDone = { viewModel.selectSticker(null) }
             )
         }
 

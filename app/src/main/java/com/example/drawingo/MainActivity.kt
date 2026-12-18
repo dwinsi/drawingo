@@ -18,7 +18,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.drawingo.ar.ui.PhotoCutoutStudioScreen
-import com.example.drawingo.audio.SoundManager
 import com.example.drawingo.data.DrawingDatabase
 import com.example.drawingo.theme.DrawingoTheme
 import com.example.drawingo.theme.DrawingoThemeMode
@@ -30,7 +29,6 @@ import com.example.drawingo.ui.PassportPhotoScreen
 /** Main activity hosting the drawing and animation canvas. */
 class MainActivity : ComponentActivity() {
 
-    private lateinit var soundManager: SoundManager
     private lateinit var drawingViewModel: DrawingViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,15 +50,7 @@ class MainActivity : ComponentActivity() {
         drawingViewModel = viewModel
         viewModel.setApplicationContext(applicationContext)
 
-        if (viewModel.soundManager == null) {
-            soundManager = SoundManager(applicationContext)
-            viewModel.soundManager = soundManager
-        } else {
-            soundManager = viewModel.soundManager!!
-        }
-
         val preferences = getSharedPreferences("drawingo_preferences", MODE_PRIVATE)
-        viewModel.setSoundEffectsEnabled(preferences.getBoolean("sound_effects_enabled", true))
 
         enableEdgeToEdge()
         setContent {
@@ -135,7 +125,7 @@ class MainActivity : ComponentActivity() {
                                 navController.popBackStack()
                             },
                             onOpenCutoutInCanvas = { cutoutBitmap ->
-                                viewModel.createProjectWithBackgroundBitmap(applicationContext, cutoutBitmap)
+                                viewModel.addStickerBitmap(applicationContext, cutoutBitmap)
                                 navController.popBackStack("canvas", inclusive = false)
                             }
                         )

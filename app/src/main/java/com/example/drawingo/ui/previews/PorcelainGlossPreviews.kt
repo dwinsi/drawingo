@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.drawingo.ar.ui.DrawingoObjectDockControls
@@ -67,6 +68,7 @@ import com.example.drawingo.designsystem.components.glossy.GlossyPillButton
 import com.example.drawingo.designsystem.components.glossy.GlossySegmentItem
 import com.example.drawingo.designsystem.components.glossy.GlossySegmentedControl
 import com.example.drawingo.designsystem.components.glossy.GlossyStyle
+import com.example.drawingo.model.CanvasSticker
 import com.example.drawingo.model.DrawingFrame
 import com.example.drawingo.model.DrawingLayer
 import com.example.drawingo.model.DrawingTool
@@ -83,6 +85,8 @@ import com.example.drawingo.theme.StudioText
 import com.example.drawingo.ui.AnimationBottomDock
 import com.example.drawingo.ui.ColorMixerCardContent
 import com.example.drawingo.ui.DrawingViewModel.QuickMagicPreset
+import com.example.drawingo.ui.GlossyStickerActionBar
+import com.example.drawingo.ui.drawStickerSelectionOverlay
 import com.example.drawingo.ui.LayersPanelContent
 import com.example.drawingo.ui.RecentToolCaddy
 import com.example.drawingo.ui.StudioToolDock
@@ -654,6 +658,139 @@ fun GlossyLayersPanelPreview() {
                 onToggleVisibility = {},
                 onDeleteLayer = {},
                 onOpacityChange = { _, _ -> }
+            )
+        }
+    }
+}
+
+/**
+ * 7. Movable Canvas Sticker Selection Frame, Corner Handle & Floating Porcelain Gloss Bar
+ */
+@Preview(name = "Movable Canvas Sticker", showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+fun MovableStickerCanvasPreview() {
+    DrawingoTheme(themeMode = DrawingoThemeMode.LIGHT) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.White)
+        ) {
+            val selectionAccent = StudioAccentUi
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val center = Offset(size.width * 0.5f, size.height * 0.44f)
+                val sticker = CanvasSticker(
+                    id = 1L,
+                    imagePath = "preview_cutout.png",
+                    centerX = center.x,
+                    centerY = center.y,
+                    width = size.width * 0.46f,
+                    height = size.width * 0.46f,
+                    rotationDegrees = -8f,
+                    scale = 1.0f
+                )
+
+                // Soft decorative cutout sticker illustration (warm pastel badge + cute mountain & sun)
+                withTransform({
+                    translate(sticker.centerX, sticker.centerY)
+                    rotate(sticker.rotationDegrees, pivot = Offset.Zero)
+                }) {
+                    val w = sticker.width
+                    val h = sticker.height
+                    drawRoundRect(
+                        color = Color(0xFFFFF4D6),
+                        topLeft = Offset(-w / 2f, -h / 2f),
+                        size = androidx.compose.ui.geometry.Size(w, h),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(42f, 42f)
+                    )
+                    drawCircle(
+                        color = Color(0xFFFFB703),
+                        radius = w * 0.16f,
+                        center = Offset(w * 0.2f, -h * 0.2f)
+                    )
+                    val mountain = Path().apply {
+                        moveTo(-w * 0.36f, h * 0.28f)
+                        lineTo(-w * 0.06f, -h * 0.08f)
+                        lineTo(w * 0.14f, h * 0.12f)
+                        lineTo(w * 0.28f, -h * 0.02f)
+                        lineTo(w * 0.38f, h * 0.28f)
+                        close()
+                    }
+                    drawPath(mountain, color = Color(0xFF4F46E5).copy(alpha = 0.85f))
+                }
+
+                // Playful hand-drawn stroke arcing over the sticker to show doodle-over-sticker layering
+                val doodle = Path().apply {
+                    moveTo(center.x - 180f, center.y + 110f)
+                    cubicTo(
+                        center.x - 90f, center.y - 160f,
+                        center.x + 120f, center.y - 140f,
+                        center.x + 190f, center.y + 80f
+                    )
+                }
+                drawPath(
+                    path = doodle,
+                    color = Color(0xFFFF2A7A),
+                    style = Stroke(width = 12f, cap = StrokeCap.Round)
+                )
+
+                // Live sticker selection overlay with dashed Iris border & corner resize/rotate knob
+                drawStickerSelectionOverlay(sticker = sticker, accentColor = selectionAccent, canvasScale = 1f)
+            }
+
+            // Minimal 2-cluster glossy Top HUD
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 14.dp)
+                    .align(Alignment.TopCenter)
+            ) {
+                Row(
+                    modifier = Modifier.align(Alignment.CenterStart),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GlossyIconButton(contentDescription = "Gallery", icon = Icons.Rounded.GridView, visualSize = 40.dp, onClick = {})
+                    GlossyIconButton(contentDescription = "Undo", icon = Icons.AutoMirrored.Rounded.Undo, visualSize = 40.dp, onClick = {})
+                    GlossyIconButton(contentDescription = "Redo", icon = Icons.AutoMirrored.Rounded.Redo, visualSize = 40.dp, enabled = false, onClick = {})
+                }
+                Row(
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GlossyIconButton(contentDescription = "Layers", icon = Icons.Rounded.Layers, visualSize = 40.dp, onClick = {})
+                    GlossyIconButton(contentDescription = "Animate", icon = Icons.Rounded.Animation, visualSize = 40.dp, onClick = {})
+                    GlossyIconButton(contentDescription = "More", icon = Icons.Rounded.MoreHoriz, visualSize = 40.dp, onClick = {})
+                }
+            }
+
+            // Floating Porcelain Gloss Sticker Action Bar above bottom dock
+            GlossyStickerActionBar(
+                canBringToFront = true,
+                onDuplicate = {},
+                onBringToFront = {},
+                onDelete = {},
+                onDone = {},
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 112.dp)
+            )
+
+            StudioToolDock(
+                selectedTool = DrawingTool.LASSO,
+                selectedStrokeWidth = 24f,
+                selectedEraserWidth = 96f,
+                selectedColor = DrawingoPalette.grid[0][5],
+                isExpanded = false,
+                onExpandedChange = {},
+                onColorSelected = {},
+                onToolSelected = {},
+                onStrokeWidthSelected = {},
+                onEraserWidthSelected = {},
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             )
         }
     }

@@ -4,8 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
+import com.example.drawingo.model.CanvasSticker
 import com.example.drawingo.model.DrawingTool
 import com.example.drawingo.model.DrawnStroke
 
@@ -18,7 +20,8 @@ object CanvasBitmapUtils {
         strokes: List<DrawnStroke>,
         screenWidth: Int,
         screenHeight: Int,
-        backgroundImagePath: String? = null
+        backgroundImagePath: String? = null,
+        stickers: List<CanvasSticker> = emptyList()
     ): Bitmap {
         // We render the export exactly at the device screen dimensions so 1:1 mapping works.
         // We can scale it down at the very end if we want, but doing it 1:1 ensures coordinates perfectly match.
@@ -30,8 +33,8 @@ object CanvasBitmapUtils {
         // Background paper color
         val bgColor = 0xFFFFFFFF.toInt()
 
-        // If a background image is present and no strokes exist, export the exact background image itself
-        if (backgroundImagePath != null && strokes.isEmpty()) {
+        // If a background image is present and no strokes or stickers exist, export the exact background image itself
+        if (backgroundImagePath != null && strokes.isEmpty() && stickers.isEmpty()) {
             val bgBitmap = android.graphics.BitmapFactory.decodeFile(backgroundImagePath)
             if (bgBitmap != null) {
                 return bgBitmap
@@ -56,6 +59,37 @@ object CanvasBitmapUtils {
                 val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
                 canvas.drawBitmap(bgBitmap, srcRect, dstRect, paint)
                 bgBitmap.recycle()
+            }
+        }
+
+        // Draw movable photo cutout stickers behind user strokes so doodles appear on top
+        if (stickers.isNotEmpty()) {
+            val stickerPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            for (sticker in stickers) {
+                val reqW = (sticker.width * sticker.scale).toInt().coerceIn(64, width * 2)
+                val reqH = (sticker.height * sticker.scale).toInt().coerceIn(64, height * 2)
+                val stickerBitmap = decodeSampledBitmapFromFile(sticker.imagePath, reqW, reqH) ?: continue
+                try {
+                    stickerPaint.alpha = (sticker.alpha * 255).toInt().coerceIn(0, 255)
+                    canvas.save()
+                    canvas.translate(sticker.centerX, sticker.centerY)
+                    if (sticker.rotationDegrees != 0f) {
+                        canvas.rotate(sticker.rotationDegrees)
+                    }
+                    if (sticker.scale != 1f) {
+                        canvas.scale(sticker.scale, sticker.scale)
+                    }
+                    val dstRect = RectF(
+                        -sticker.width / 2f,
+                        -sticker.height / 2f,
+                        sticker.width / 2f,
+                        sticker.height / 2f
+                    )
+                    canvas.drawBitmap(stickerBitmap, null, dstRect, stickerPaint)
+                    canvas.restore()
+                } finally {
+                    if (!stickerBitmap.isRecycled) stickerBitmap.recycle()
+                }
             }
         }
 

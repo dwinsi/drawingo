@@ -49,7 +49,6 @@
     <string name="canvas_action_paper_style">Paper style</string>
     <string name="canvas_action_symmetry">Symmetry</string>
     <string name="canvas_action_appearance">Appearance</string>
-    <string name="canvas_action_sound_effects">Sound effects</string>
     <string name="canvas_action_save_project">Save project</string>
     <string name="canvas_action_export_png">Export PNG</string>
     <string name="canvas_action_export_jpeg">Export JPEG</string>
@@ -96,4 +95,10 @@
     <string name="anim_speed_label">Speed</string>
     <string name="anim_speed_fps">%1$d fps</string>
     <string name="anim_motion_off">Off</string>
+
+    <!-- Movable Canvas Stickers -->
+    <string name="sticker_duplicate">Duplicate sticker</string>
+    <string name="sticker_bring_to_front">Bring sticker to front</string>
+    <string name="sticker_delete">Delete sticker</string>
+    <string name="cutout_add_to_canvas">Add to canvas</string>
 </resources>

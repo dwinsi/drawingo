@@ -32,7 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Collections
@@ -59,10 +59,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.drawingo.R
 import com.example.drawingo.data.DefaultDrawingoObjectRepository
 import com.example.drawingo.data.DrawingDatabase
 import com.example.drawingo.data.DrawingoObjectEntity
@@ -259,8 +261,8 @@ fun PhotoCutoutStudioScreen(
                     )
 
                     GlossyPillButton(
-                        text = "Open in canvas",
-                        leadingIcon = Icons.AutoMirrored.Rounded.OpenInNew,
+                        text = stringResource(R.string.cutout_add_to_canvas),
+                        leadingIcon = Icons.Rounded.AddPhotoAlternate,
                         style = GlossyStyle.PrimaryJewel,
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                         onClick = { onOpenCutoutInCanvas(readyState.cutoutBitmap) }

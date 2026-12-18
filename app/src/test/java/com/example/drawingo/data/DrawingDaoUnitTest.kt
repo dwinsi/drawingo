@@ -48,6 +48,7 @@ class DrawingDaoUnitTest {
             projects.remove(id)
             layers.remove(id)
             strokes.remove(id)
+            stickers.remove(id)
         }
 
         override suspend fun getLayersForProject(projectId: Long): List<LayerEntity> {
@@ -173,5 +174,57 @@ class DrawingDaoUnitTest {
         assertNull(dao.getProjectById(projectId))
         assertTrue(dao.getLayersForProject(projectId).isEmpty())
         assertTrue(dao.getStrokesForProject(projectId).isEmpty())
+        assertTrue(dao.getStickersForProject(projectId).isEmpty())
+    }
+
+    @Test
+    fun `saveProjectContent persists and updates movable canvas stickers`() = runBlocking {
+        val project = DrawingProject(name = "Sticker Collage", updatedAt = System.currentTimeMillis())
+        val layers = listOf(LayerEntity(projectId = 0, name = "Layer 1", orderIndex = 0))
+        val stickers = listOf(
+            CanvasStickerEntity(
+                projectId = 0,
+                imagePath = "/data/stickers/cat.png",
+                centerX = 420f,
+                centerY = 640f,
+                width = 300f,
+                height = 280f,
+                rotationDegrees = -12.5f,
+                scale = 1.25f,
+                alpha = 1.0f,
+                orderIndex = 0
+            ),
+            CanvasStickerEntity(
+                projectId = 0,
+                imagePath = "/data/stickers/star.png",
+                centerX = 700f,
+                centerY = 480f,
+                width = 180f,
+                height = 180f,
+                rotationDegrees = 18f,
+                scale = 0.9f,
+                alpha = 0.95f,
+                orderIndex = 1
+            )
+        )
+
+        val projectId = dao.saveProjectContent(project, layers, emptyList(), stickers)
+        val loadedStickers = dao.getStickersForProject(projectId)
+        assertEquals(2, loadedStickers.size)
+        assertEquals("/data/stickers/cat.png", loadedStickers[0].imagePath)
+        assertEquals(-12.5f, loadedStickers[0].rotationDegrees, 0.01f)
+        assertEquals(1.25f, loadedStickers[0].scale, 0.01f)
+        assertEquals("/data/stickers/star.png", loadedStickers[1].imagePath)
+
+        // Updating project replaces old sticker snapshot cleanly
+        dao.saveProjectContent(
+            project.copy(id = projectId),
+            layers,
+            emptyList(),
+            listOf(stickers.first())
+        )
+        val reloaded = dao.getStickersForProject(projectId)
+        assertEquals(1, reloaded.size)
+        assertEquals("/data/stickers/cat.png", reloaded.first().imagePath)
     }
 }

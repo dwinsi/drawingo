@@ -7,7 +7,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.drawingo.audio.SoundManager
 import com.example.drawingo.data.CanvasStickerEntity
 import com.example.drawingo.model.CanvasSticker
 import com.example.drawingo.model.DrawingTool
@@ -414,27 +413,6 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
     val lassoTransform: StateFlow<Offset> = _lassoTransform.asStateFlow()
 
     private val strokeIdGenerator = AtomicLong(1L)
-
-    var soundManager: SoundManager? = null
-
-    private val _soundEffectsEnabled = MutableStateFlow(true)
-    val soundEffectsEnabled: StateFlow<Boolean> = _soundEffectsEnabled.asStateFlow()
-
-    fun setSoundEffectsEnabled(enabled: Boolean) {
-        _soundEffectsEnabled.value = enabled
-    }
-
-    private fun playFeedbackChime() {
-        if (_soundEffectsEnabled.value) {
-            soundManager?.playChimeTwinkle()
-        }
-    }
-
-    private fun playFeedbackPop() {
-        if (_soundEffectsEnabled.value) {
-            soundManager?.playBubblePop()
-        }
-    }
 
     // 2-Finger Pan and Zoom State
     private val _canvasScale = MutableStateFlow(1.0f)
@@ -897,7 +875,6 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
             } ?: return@launch
 
             addStickerForPath(savedPath, intrinsicW.toFloat(), intrinsicH.toFloat())
-            playFeedbackChime()
         }
     }
 
@@ -941,7 +918,6 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
         pushUndoState()
         _stickers.value = _stickers.value + copy
         _selectedStickerId.value = copy.id
-        playFeedbackPop()
     }
 
     fun bringSelectedStickerToFront() {
@@ -1331,7 +1307,6 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
         )
         
         pushUndoState()
-        playFeedbackPop()
         
         // Add to active layer
         val activeLayerId = _selectedLayerId.value ?: return
@@ -1636,11 +1611,5 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
         }
         _activeStrokes.value = _activeStrokes.value - pointerId
         _isDrawing.value = _activeStrokes.value.isNotEmpty()
-    }
-
-    override fun onCleared() {
-        super.onCleared()
-        soundManager?.release()
-        soundManager = null
     }
 }

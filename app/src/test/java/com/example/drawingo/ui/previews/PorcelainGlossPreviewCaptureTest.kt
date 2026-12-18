@@ -78,4 +78,9 @@ class PorcelainGlossPreviewCaptureTest {
     fun renderGlossyLayersPanel() = capture("08_layers_panel") {
         GlossyLayersPanelPreview()
     }
+
+    @Test
+    fun renderMovableStickerCanvas() = capture("09_movable_sticker") {
+        MovableStickerCanvasPreview()
+    }
 }

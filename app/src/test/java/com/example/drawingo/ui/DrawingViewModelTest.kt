@@ -208,6 +208,83 @@ class DrawingViewModelTest {
         assertEquals(DrawingTool.SPRAY, viewModel.selectedTool.value)
         assertTrue(viewModel.activeStrokes.value.isEmpty())
     }
+
+    @Test
+    fun `movable stickers support adding moving transforming duplicating reordering deleting and undo redo`() {
+        viewModel.addStickerForPath("/tmp/cutout_1.png", intrinsicWidth = 400f, intrinsicHeight = 400f)
+        assertEquals(1, viewModel.stickers.value.size)
+        val initial = viewModel.stickers.value.first()
+        assertEquals(initial.id, viewModel.selectedStickerId.value)
+        assertTrue(viewModel.canUndo.value)
+
+        // Drag sticker body to move it
+        val startCenter = Offset(initial.centerX, initial.centerY)
+        viewModel.onPointerDown(pointerId = 10L, screenPosition = startCenter)
+        viewModel.onPointerMove(pointerId = 10L, screenPosition = Offset(startCenter.x + 80f, startCenter.y - 40f))
+        viewModel.onPointerUp(pointerId = 10L, screenPosition = Offset(startCenter.x + 80f, startCenter.y - 40f))
+
+        val moved = viewModel.stickers.value.first()
+        assertEquals(initial.centerX + 80f, moved.centerX, 0.5f)
+        assertEquals(initial.centerY - 40f, moved.centerY, 0.5f)
+
+        // Drag bottom-right transform handle outward and clockwise to scale + rotate
+        val handle = moved.transformHandlePosition()
+        val draggedHandle = Offset(handle.x + 60f, handle.y + 120f)
+        viewModel.onPointerDown(pointerId = 11L, screenPosition = handle)
+        viewModel.onPointerMove(pointerId = 11L, screenPosition = draggedHandle)
+        viewModel.onPointerUp(pointerId = 11L, screenPosition = draggedHandle)
+
+        val transformed = viewModel.stickers.value.first()
+        assertTrue("Expected sticker scale to grow", transformed.scale > moved.scale)
+        assertTrue("Expected sticker rotation to change", kotlin.math.abs(transformed.rotationDegrees) > 1f)
+
+        // Duplicate sticker -> now 2 stickers, duplicate is on top and selected
+        viewModel.duplicateSelectedSticker()
+        assertEquals(2, viewModel.stickers.value.size)
+        val duplicateId = viewModel.selectedStickerId.value
+        assertTrue(duplicateId != null && duplicateId != transformed.id)
+
+        // Select original bottom sticker and bring to front
+        viewModel.selectSticker(transformed.id)
+        viewModel.bringSelectedStickerToFront()
+        assertEquals(transformed.id, viewModel.stickers.value.last().id)
+
+        // Delete selected sticker -> back to 1 sticker
+        viewModel.deleteSelectedSticker()
+        assertEquals(1, viewModel.stickers.value.size)
+        assertEquals(null, viewModel.selectedStickerId.value)
+
+        // Undo restores deleted sticker, redo deletes it again
+        viewModel.undo()
+        assertEquals(2, viewModel.stickers.value.size)
+        assertTrue(viewModel.canRedo.value)
+
+        viewModel.redo()
+        assertEquals(1, viewModel.stickers.value.size)
+    }
+
+    @Test
+    fun `tapping outside deselects sticker and select tool reselects it`() {
+        viewModel.setTool(DrawingTool.PEN)
+        viewModel.addStickerForPath("/tmp/cutout_2.png", intrinsicWidth = 300f, intrinsicHeight = 300f)
+        val sticker = viewModel.stickers.value.first()
+        assertEquals(sticker.id, viewModel.selectedStickerId.value)
+
+        // Tapping outside deselects sticker and draws a stroke with active PEN tool
+        viewModel.onPointerDown(pointerId = 1L, screenPosition = Offset(20f, 20f))
+        viewModel.onPointerMove(pointerId = 1L, screenPosition = Offset(40f, 40f))
+        viewModel.onPointerUp(pointerId = 1L, screenPosition = Offset(40f, 40f))
+
+        assertEquals(null, viewModel.selectedStickerId.value)
+        assertEquals(1, viewModel.layers.value.first().frames.first().strokes.size)
+
+        // Switching to Select (LASSO) and tapping the sticker reselects it
+        viewModel.setTool(DrawingTool.LASSO)
+        viewModel.onPointerDown(pointerId = 2L, screenPosition = Offset(sticker.centerX, sticker.centerY))
+        viewModel.onPointerUp(pointerId = 2L, screenPosition = Offset(sticker.centerX, sticker.centerY))
+
+        assertEquals(sticker.id, viewModel.selectedStickerId.value)
+    }
 }
 
 

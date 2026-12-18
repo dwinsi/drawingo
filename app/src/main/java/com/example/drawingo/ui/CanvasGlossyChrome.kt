@@ -28,8 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -109,7 +107,6 @@ internal fun GlossyCanvasTopHud(
     canRedo: Boolean,
     isAnimationDockVisible: Boolean,
     symmetryMode: SymmetryMode,
-    soundEffectsEnabled: Boolean,
     reducedMotionEnabled: Boolean = false,
     themeMode: DrawingoThemeMode,
     toolCaddyOnLeft: Boolean,
@@ -126,7 +123,6 @@ internal fun GlossyCanvasTopHud(
     onFocusModeClick: () -> Unit,
     onAppearanceClick: () -> Unit,
     onToggleToolCaddySide: () -> Unit,
-    onToggleSoundEffects: () -> Unit,
     onToggleReducedMotion: () -> Unit = {},
     onSaveEditableProject: () -> Unit,
     onExportClick: (String) -> Unit,
@@ -293,18 +289,6 @@ internal fun GlossyCanvasTopHud(
                         },
                         leadingIcon = { Icon(Icons.Rounded.SwapHoriz, contentDescription = null) },
                         onClick = { actionsExpanded = false; onToggleToolCaddySide() }
-                    )
-                    DropdownMenuItem(
-                        text = {
-                            Text("Sound effects: ${if (soundEffectsEnabled) "On" else "Off"}")
-                        },
-                        leadingIcon = {
-                            Icon(
-                                if (soundEffectsEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
-                                contentDescription = null
-                            )
-                        },
-                        onClick = { actionsExpanded = false; onToggleSoundEffects() }
                     )
                     DropdownMenuItem(
                         text = {
