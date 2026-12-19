@@ -64,35 +64,49 @@ fun GlossyDockSurface(
     val darkTheme = LocalDrawingoDarkTheme.current
     val surfaceGradient = remember(darkTheme) {
         if (darkTheme) {
-            listOf(Color(0xFF1D212F), Color(0xFF161924))
+            listOf(Color(0xFF202534), Color(0xFF171B26))
         } else {
-            listOf(Color(0xFFFFFFFF), Color(0xFFFAFBFD))
+            listOf(Color(0xFFFFFFFF), Color(0xFFF9FBFF), Color(0xFFF1F5FC))
         }
     }
     val rimBrush = remember(darkTheme) {
         if (darkTheme) {
-            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.20f), Color(0xFF2E3447)))
+            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.24f), Color(0xFF333A4F)))
         } else {
-            Brush.verticalGradient(listOf(Color(0xFFE2E7F2), Color(0xFFCAD3E4)))
+            Brush.verticalGradient(listOf(Color(0xFFE6ECF6), Color(0xFFD0D9E9), Color(0xFFB9C5D9)))
         }
     }
-    val shadowColor = if (darkTheme) Color.Black else Color(0xFF1E2942)
+    val shadowColor = if (darkTheme) Color.Black else Color(0xFF151E33)
 
     Column(
         modifier = modifier
             .shadow(
                 elevation = elevation,
                 shape = shape,
-                ambientColor = shadowColor.copy(alpha = if (darkTheme) 0.45f else 0.14f),
-                spotColor = shadowColor.copy(alpha = if (darkTheme) 0.55f else 0.20f)
+                ambientColor = shadowColor.copy(alpha = if (darkTheme) 0.48f else 0.16f),
+                spotColor = shadowColor.copy(alpha = if (darkTheme) 0.58f else 0.24f)
             )
             .clip(shape)
             .drawWithCache {
                 val bg = Brush.verticalGradient(surfaceGradient)
+                val sheenHeight = (size.height * 0.30f).coerceAtMost(28.dp.toPx())
+                val topSheen = Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color.White.copy(alpha = if (darkTheme) 0.10f else 0.88f),
+                        1.0f to Color.Transparent
+                    ),
+                    startY = 0f,
+                    endY = sheenHeight
+                )
                 onDrawBehind {
                     drawRect(brush = bg)
+                    drawRect(
+                        brush = topSheen,
+                        topLeft = Offset.Zero,
+                        size = androidx.compose.ui.geometry.Size(size.width, sheenHeight)
+                    )
                     drawLine(
-                        color = Color.White.copy(alpha = if (darkTheme) 0.14f else 0.90f),
+                        color = Color.White.copy(alpha = if (darkTheme) 0.18f else 0.96f),
                         start = Offset(20f, 1.dp.toPx()),
                         end = Offset(size.width - 20f, 1.dp.toPx()),
                         strokeWidth = 1.dp.toPx()

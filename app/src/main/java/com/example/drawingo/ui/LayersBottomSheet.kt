@@ -27,8 +27,6 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -48,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.drawingo.designsystem.components.glossy.GlossyIconButton
 import com.example.drawingo.designsystem.components.glossy.GlossyPillButton
+import com.example.drawingo.designsystem.components.glossy.GlossySlider
 import com.example.drawingo.designsystem.components.glossy.GlossyStyle
 import com.example.drawingo.model.DrawingLayer
 import com.example.drawingo.model.DrawingTool
@@ -246,15 +245,10 @@ internal fun LayersPanelContent(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = StudioText
                             )
-                            Slider(
+                            GlossySlider(
                                 value = layer.opacity,
                                 onValueChange = { onOpacityChange(layer.id, it) },
                                 valueRange = 0f..1f,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = StudioAccentUi,
-                                    activeTrackColor = StudioAccentUi,
-                                    inactiveTrackColor = StudioOutline
-                                ),
                                 modifier = Modifier
                                     .weight(1f)
                                     .semantics {

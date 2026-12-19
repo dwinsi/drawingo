@@ -38,8 +38,6 @@ import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,6 +60,7 @@ import com.example.drawingo.designsystem.components.glossy.GlossyDockSurface
 import com.example.drawingo.designsystem.components.glossy.GlossyIconButton
 import com.example.drawingo.designsystem.components.glossy.GlossySegmentItem
 import com.example.drawingo.designsystem.components.glossy.GlossySegmentedControl
+import com.example.drawingo.designsystem.components.glossy.GlossySlider
 import com.example.drawingo.designsystem.components.glossy.GlossyStyle
 import com.example.drawingo.designsystem.components.glossy.porcelainGloss
 import com.example.drawingo.theme.LocalReducedMotion
@@ -249,17 +248,12 @@ fun AnimationBottomDock(
                             style = MaterialTheme.typography.labelMedium,
                             color = StudioText
                         )
-                        Slider(
+                        GlossySlider(
                             value = playbackFps.toFloat(),
                             onValueChange = { onPlaybackFpsChange(it.roundToInt()) },
                             valueRange = 1f..24f,
                             steps = 22,
                             enabled = frameCount > 1,
-                            colors = SliderDefaults.colors(
-                                thumbColor = StudioAccentUi,
-                                activeTrackColor = StudioAccentUi,
-                                inactiveTrackColor = StudioOutline
-                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .semantics { contentDescription = "Flipbook speed, $playbackFps frames per second" }
@@ -301,16 +295,11 @@ fun AnimationBottomDock(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = StudioText
                             )
-                            Slider(
+                            GlossySlider(
                                 value = replayProgress,
                                 onValueChange = onReplaySeek,
                                 valueRange = 0f..1f,
                                 enabled = canReplay,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = StudioAccentUi,
-                                    activeTrackColor = StudioAccentUi,
-                                    inactiveTrackColor = StudioOutline
-                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .semantics { contentDescription = "Stroke replay progress" }

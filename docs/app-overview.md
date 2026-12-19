@@ -1,15 +1,16 @@
 # Drawingo app overview
 
-Drawingo is a native Android drawing, animation, and local creative studio app. Its direction is a calm, universal tool for all ages with a Pure White ("Porcelain Gloss") interface, private local storage, and on-device creative processing.
+Drawingo is a native Android drawing, animation, and local creative studio app. Its direction is a calm, universal, silent (haptics-only) tool for all ages with an **Atelier Liquid Ceramic** pure-white interface, sculpted obsidian/porcelain glossy controls, private local storage, and on-device creative processing.
 
 ## Current user-facing features
 
 ### Drawing canvas
 - Freehand drawing with **Pen**, **Brush**, **Watercolor**, **Crayon**, **Spray**, **Flood Fill**, **Eraser**, **Text**, and **Lasso Select** tools.
 - Dedicated local renderers for Watercolor (wet edges, granulation, pigment blooms), Crayon (canvas-anchored wax/paper grain), and Spray (GPU-batched droplets), plus pressure-sensitive smooth curves for Pen/Brush.
-- Pure White (`#FFFFFF`) default studio theme with tactile glossy porcelain & jewel controls (`Light`, `System`, and `Dark` modes persisted locally) and independent canvas paper styles (**Plain white**, **Square grid**, **Lined paper**, **Kraft paper**).
-- Minimal 2-cluster floating top HUD (`Gallery / Undo / Redo` + live save status; `Layers / Animate / More`) that gently fades while actively drawing, plus **Focus mode** and a draggable **Recent tools** edge caddy (configurable left/right).
-- Upgraded 2-state bottom **Studio Tool Dock**: collapsed keeps the active tool, 6 glossy color orbs, and 1-tap quick Eraser visible; expanded reveals all 9 tools with true-on-white live previews, the full 32-color hue-organized palette, interactive 2D HSV Color Picker (with Hue bar + HEX input), continuous size sliders, and quick `S / M / L` size presets.
+- Pure Gallery White (`#FFFFFF`) default studio theme with **Atelier Liquid Ceramic** glossy obsidian & porcelain controls (`Light`, `System`, and `Dark` modes persisted locally) and independent canvas paper styles (**Plain white**, **Square grid**, **Lined paper**, **Kraft paper**).
+- Sculpted **2-capsule floating top HUD** (`[Gallery | Undo | Redo]` and `[Layers | Animate | Studio Menu]`) with smart center micro-pills (auto-fading `Saved` whisper + `Zoom % · Reset` pill when zoomed/panned) and **Focus mode**.
+- Bespoke **Atelier Physical Tool Island**: collapsed shows the active illustrated physical art tool (dipped in your active color), 6 luminous 3D color orbs, and 1-tap physical Eraser toggle; expanded reveals all 9 lifting physical art tools, the hue-organized palette with a luminous Rainbow HSV Picker orb, custom **`GlossySlider`** size scrubbing with a floating live brush-size ring preview, and `S / M / L` presets.
+- Visual **Atelier Studio Menu Sheet**: 2-column studio cards (**Cutout Stickers**, **Passport Photo**), 1-tap **Drop a saved sticker** tray, live mini paper surface cards, instant 4-way **Symmetry** selector, PNG/JPEG export, Appearance switcher, `GlossySwitch` **Reduced motion** toggle, and Clear frame.
 - Multi-layer management (Porcelain Gloss Layers bottom sheet with live vector thumbnails, add, select, toggle visibility, opacity slider, delete), 4-mode **Symmetry** drawing (`Off`, `Horizontal`, `Vertical`, `4-way`), 2-finger pan/pinch-zoom (`0.5×–5×`), 30-step Undo/Redo (covering strokes and movable stickers), and a **Reduced motion** accessibility toggle (calm, silent, haptics-only experience).
 - **Movable Canvas Stickers:** Drop transparent photo cutouts onto an active drawing without erasing existing strokes; drag to move, drag the bottom-right corner handle to scale and rotate, use the floating Porcelain Gloss sticker bar (**Duplicate**, **Bring to front**, **Delete**, **Done**), and doodle or erase freely on top of stickers.
 

@@ -56,10 +56,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -89,7 +85,9 @@ import com.example.drawingo.designsystem.components.glossy.GlossyIconButton
 import com.example.drawingo.designsystem.components.glossy.GlossyPillButton
 import com.example.drawingo.designsystem.components.glossy.GlossySegmentItem
 import com.example.drawingo.designsystem.components.glossy.GlossySegmentedControl
+import com.example.drawingo.designsystem.components.glossy.GlossySlider
 import com.example.drawingo.designsystem.components.glossy.GlossyStyle
+import com.example.drawingo.designsystem.components.glossy.GlossySwitch
 import com.example.drawingo.designsystem.components.glossy.porcelainGloss
 import com.example.drawingo.model.PassportPhotoStandard
 import com.example.drawingo.theme.AmberInk
@@ -906,13 +904,9 @@ private fun PassportSwitchRow(
             Text(text = title, style = MaterialTheme.typography.titleSmall, color = StudioText)
             Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = StudioMutedText)
         }
-        Switch(
+        GlossySwitch(
             checked = checked,
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = StudioAccentUi
-            )
+            onCheckedChange = onCheckedChange
         )
     }
 }
@@ -931,15 +925,10 @@ private fun PassportSliderRow(
             fontWeight = FontWeight.SemiBold,
             color = StudioText
         )
-        Slider(
+        GlossySlider(
             value = value,
             onValueChange = onValueChange,
             valueRange = valueRange,
-            colors = SliderDefaults.colors(
-                thumbColor = StudioAccentUi,
-                activeTrackColor = StudioAccentUi,
-                inactiveTrackColor = StudioOutline
-            ),
             modifier = Modifier.semantics { contentDescription = label }
         )
     }

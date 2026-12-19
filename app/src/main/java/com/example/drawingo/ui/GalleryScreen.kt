@@ -145,20 +145,6 @@ fun GalleryScreen(
     }
 
     Scaffold(
-        floatingActionButton = {
-            GlossyIconButton(
-                contentDescription = stringResource(R.string.gallery_action_new_canvas),
-                icon = Icons.Rounded.Add,
-                style = GlossyStyle.PrimaryJewel,
-                visualSize = 56.dp,
-                iconSize = 26.dp,
-                restingElevation = 10.dp,
-                onClick = {
-                    viewModel.createNewProject()
-                    onNavigateToCanvas()
-                }
-            )
-        },
         containerColor = StudioSurface
     ) { paddingValues ->
         Column(
@@ -215,72 +201,82 @@ fun GalleryScreen(
                 }
             }
 
-            // Quick-Create Glossy Action Strip
-            Row(
+            // Atelier Studio Launcher: Zero-clipping 2-row ceramic entry cards (no duplicate FAB)
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                GlossyPillButton(
-                    text = stringResource(R.string.gallery_action_new_canvas),
-                    leadingIcon = Icons.Rounded.Brush,
-                    style = GlossyStyle.PrimaryJewel,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                    onClick = {
-                        viewModel.createNewProject()
-                        onNavigateToCanvas()
-                    }
-                )
-
-                Box {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     GlossyPillButton(
-                        text = stringResource(R.string.gallery_action_from_photo),
-                        leadingIcon = Icons.Rounded.PhotoLibrary,
-                        style = GlossyStyle.Porcelain,
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                        onClick = { photoMenuExpanded = true }
+                        text = stringResource(R.string.gallery_action_new_canvas),
+                        leadingIcon = Icons.Rounded.Brush,
+                        style = GlossyStyle.PrimaryJewel,
+                        modifier = Modifier.weight(1.15f),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        onClick = {
+                            viewModel.createNewProject()
+                            onNavigateToCanvas()
+                        }
                     )
-                    DropdownMenu(
-                        expanded = photoMenuExpanded,
-                        onDismissRequest = { photoMenuExpanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.gallery_action_take_photo)) },
-                            leadingIcon = { Icon(Icons.Rounded.CameraAlt, contentDescription = null) },
-                            onClick = {
-                                photoMenuExpanded = false
-                                launchReferenceCamera()
-                            }
+
+                    Box(modifier = Modifier.weight(1f)) {
+                        GlossyPillButton(
+                            text = stringResource(R.string.gallery_action_from_photo),
+                            leadingIcon = Icons.Rounded.PhotoLibrary,
+                            style = GlossyStyle.Porcelain,
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                            onClick = { photoMenuExpanded = true }
                         )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.gallery_action_choose_photo)) },
-                            leadingIcon = { Icon(Icons.Rounded.Image, contentDescription = null) },
-                            onClick = {
-                                photoMenuExpanded = false
-                                galleryLauncher.launch("image/*")
-                            }
-                        )
+                        DropdownMenu(
+                            expanded = photoMenuExpanded,
+                            onDismissRequest = { photoMenuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.gallery_action_take_photo)) },
+                                leadingIcon = { Icon(Icons.Rounded.CameraAlt, contentDescription = null) },
+                                onClick = {
+                                    photoMenuExpanded = false
+                                    launchReferenceCamera()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.gallery_action_choose_photo)) },
+                                leadingIcon = { Icon(Icons.Rounded.Image, contentDescription = null) },
+                                onClick = {
+                                    photoMenuExpanded = false
+                                    galleryLauncher.launch("image/*")
+                                }
+                            )
+                        }
                     }
                 }
 
-                GlossyPillButton(
-                    text = "Cutout Studio",
-                    leadingIcon = Icons.Rounded.AutoFixHigh,
-                    style = GlossyStyle.Porcelain,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                    onClick = onNavigateToCutoutStudio
-                )
-
-                GlossyPillButton(
-                    text = stringResource(R.string.gallery_action_passport),
-                    leadingIcon = Icons.Rounded.Badge,
-                    style = GlossyStyle.Porcelain,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                    onClick = onNavigateToPassportScreen
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    GalleryStudioTile(
+                        title = "Cutout Stickers",
+                        subtitle = "Isolate & place",
+                        icon = Icons.Rounded.AutoFixHigh,
+                        onClick = onNavigateToCutoutStudio,
+                        modifier = Modifier.weight(1f)
+                    )
+                    GalleryStudioTile(
+                        title = "Passport Photo",
+                        subtitle = "3 official sizes",
+                        icon = Icons.Rounded.Badge,
+                        onClick = onNavigateToPassportScreen,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
 
             Spacer(Modifier.height(8.dp))
@@ -528,11 +524,11 @@ private fun ProjectThumbnail(path: String?) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(1.12f)
-            .clip(RoundedCornerShape(14.dp))
+            .aspectRatio(0.84f)
+            .clip(RoundedCornerShape(16.dp))
             .background(StudioControl)
-            .border(1.dp, StudioOutline, RoundedCornerShape(14.dp))
-            .padding(6.dp),
+            .border(1.dp, StudioOutline, RoundedCornerShape(16.dp))
+            .padding(8.dp),
         contentAlignment = Alignment.Center
     ) {
         if (bitmap != null) {
@@ -550,6 +546,60 @@ private fun ProjectThumbnail(path: String?) {
                 contentDescription = null,
                 tint = StudioMutedText,
                 modifier = Modifier.size(32.dp)
+            )
+        }
+    }
+}
+
+@Composable
+internal fun GalleryStudioTile(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .porcelainGloss(
+                style = GlossyStyle.Porcelain,
+                shape = RoundedCornerShape(20.dp),
+                restingElevation = 5.dp
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 11.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(StudioAccentSoft)
+                .border(1.dp, StudioOutline, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = StudioText,
+                modifier = Modifier.size(17.dp)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                color = StudioText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = StudioMutedText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

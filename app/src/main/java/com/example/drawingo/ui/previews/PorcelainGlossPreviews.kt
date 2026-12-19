@@ -68,12 +68,15 @@ import com.example.drawingo.designsystem.components.glossy.GlossyPillButton
 import com.example.drawingo.designsystem.components.glossy.GlossySegmentItem
 import com.example.drawingo.designsystem.components.glossy.GlossySegmentedControl
 import com.example.drawingo.designsystem.components.glossy.GlossyStyle
+import com.example.drawingo.model.CanvasPaperStyle
 import com.example.drawingo.model.CanvasSticker
 import com.example.drawingo.model.DrawingFrame
 import com.example.drawingo.model.DrawingLayer
 import com.example.drawingo.model.DrawingTool
 import com.example.drawingo.model.DrawingoPalette
 import com.example.drawingo.model.DrawnStroke
+import com.example.drawingo.model.SymmetryMode
+import com.example.drawingo.theme.AtelierSelectionBlue
 import com.example.drawingo.theme.DrawingoTheme
 import com.example.drawingo.theme.DrawingoThemeMode
 import com.example.drawingo.theme.StudioAccentUi
@@ -84,12 +87,16 @@ import com.example.drawingo.theme.StudioSurface
 import com.example.drawingo.theme.StudioText
 import com.example.drawingo.ui.AnimationBottomDock
 import com.example.drawingo.ui.ColorMixerCardContent
+import com.example.drawingo.ui.DrawingViewModel
 import com.example.drawingo.ui.DrawingViewModel.QuickMagicPreset
+import com.example.drawingo.ui.GalleryStudioTile
+import com.example.drawingo.ui.GlossyCanvasTopHud
 import com.example.drawingo.ui.GlossyStickerActionBar
-import com.example.drawingo.ui.drawStickerSelectionOverlay
 import com.example.drawingo.ui.LayersPanelContent
-import com.example.drawingo.ui.RecentToolCaddy
+import com.example.drawingo.ui.LiveBrushSizeBubble
+import com.example.drawingo.ui.StudioMenuSheetContent
 import com.example.drawingo.ui.StudioToolDock
+import com.example.drawingo.ui.drawStickerSelectionOverlay
 
 /**
  * 1. Porcelain Gloss Design System Kit (Pure White Light & Obsidian Glass Dark)
@@ -120,7 +127,7 @@ private fun GlossyKitShowcase() {
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Text("Porcelain Gloss Kit", style = MaterialTheme.typography.headlineMedium, color = StudioText)
+        Text("Atelier Liquid Ceramic", style = MaterialTheme.typography.headlineMedium, color = StudioText)
 
         // Pill Buttons
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -280,55 +287,44 @@ private fun PreviewCanvasScaffold(dockExpanded: Boolean) {
             )
         }
 
-        // Top 2-cluster glossy HUD preview with centered Saved pill
-        Row(
+        // Sculpted 2-Capsule Atelier Top HUD (with Zoom 140% reset pill on expanded preview)
+        GlossyCanvasTopHud(
+            canUndo = true,
+            canRedo = false,
+            isAnimationDockVisible = false,
+            symmetryMode = if (dockExpanded) SymmetryMode.VERTICAL else SymmetryMode.NONE,
+            canvasScale = if (dockExpanded) 1.4f else 1.0f,
+            canvasOffsetX = 0f,
+            canvasOffsetY = 0f,
+            saveStatus = DrawingViewModel.ProjectSaveStatus.SAVED,
+            hasActiveProject = true,
+            onGalleryClick = {},
+            onUndo = {},
+            onRedo = {},
+            onResetZoom = {},
+            onLayersClick = {},
+            onToggleAnimationDock = {},
+            onOpenStudioMenu = {},
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 14.dp)
-                .align(Alignment.TopCenter),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                GlossyIconButton(contentDescription = "Gallery", icon = Icons.Rounded.GridView, visualSize = 40.dp, onClick = {})
-                GlossyIconButton(contentDescription = "Undo", icon = Icons.AutoMirrored.Rounded.Undo, visualSize = 38.dp, onClick = {})
-                GlossyIconButton(contentDescription = "Redo", icon = Icons.AutoMirrored.Rounded.Redo, enabled = false, visualSize = 38.dp, onClick = {})
-            }
-            Row(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(StudioSurface.copy(alpha = 0.94f))
-                    .border(1.dp, StudioOutline, CircleShape)
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Rounded.Check, contentDescription = null, tint = StudioAccentUi, modifier = Modifier.size(14.dp))
-                Text("Saved", color = StudioMutedText, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                GlossyIconButton(contentDescription = "Layers", icon = Icons.Rounded.Layers, visualSize = 38.dp, onClick = {})
-                GlossyIconButton(contentDescription = "Animate", icon = Icons.Rounded.Animation, visualSize = 38.dp, onClick = {})
-                GlossyIconButton(contentDescription = "More", icon = Icons.Rounded.MoreHoriz, visualSize = 40.dp, onClick = {})
-            }
-        }
-
-        RecentToolCaddy(
-            tools = listOf(DrawingTool.WATERCOLOR, DrawingTool.PEN, DrawingTool.ERASER),
-            selectedTool = DrawingTool.WATERCOLOR,
-            isExpanded = false,
-            onToggleExpanded = {},
-            onToolSelected = {},
-            isOnLeft = false,
-            onDrag = {},
-            onDragFinished = {},
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
+                .padding(horizontal = 12.dp, vertical = 14.dp)
+                .align(Alignment.TopCenter)
         )
+
+        if (dockExpanded) {
+            LiveBrushSizeBubble(
+                tool = DrawingTool.WATERCOLOR,
+                strokeWidth = 36f,
+                color = DrawingoPalette.grid[0][5],
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 318.dp)
+            )
+        }
 
         StudioToolDock(
             selectedTool = DrawingTool.WATERCOLOR,
-            selectedStrokeWidth = 28f,
+            selectedStrokeWidth = 36f,
             selectedEraserWidth = 96f,
             selectedColor = DrawingoPalette.grid[0][5],
             isExpanded = dockExpanded,
@@ -456,28 +452,37 @@ fun GalleryAndPassportChromePreview() {
                     )
                 }
 
-                // Quick-Create Glossy Strip
-                Row(
+                // Zero-clipping 2-row Atelier Studio Launcher
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    GlossyPillButton(text = "New canvas", leadingIcon = Icons.Rounded.Brush, style = GlossyStyle.PrimaryJewel, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp), onClick = {})
-                    GlossyPillButton(text = "From photo", leadingIcon = Icons.Rounded.PhotoLibrary, style = GlossyStyle.Porcelain, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp), onClick = {})
-                    GlossyPillButton(text = "Cutout Studio", leadingIcon = Icons.Rounded.AutoFixHigh, style = GlossyStyle.Porcelain, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp), onClick = {})
-                    GlossyPillButton(text = "Passport Studio", leadingIcon = Icons.Rounded.Badge, style = GlossyStyle.Porcelain, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp), onClick = {})
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        GlossyPillButton(text = "New canvas", leadingIcon = Icons.Rounded.Brush, style = GlossyStyle.PrimaryJewel, modifier = Modifier.weight(1.15f), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), onClick = {})
+                        GlossyPillButton(text = "From photo", leadingIcon = Icons.Rounded.PhotoLibrary, style = GlossyStyle.Porcelain, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp), onClick = {})
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        GalleryStudioTile(title = "Cutout Stickers", subtitle = "Isolate & place", icon = Icons.Rounded.AutoFixHigh, onClick = {}, modifier = Modifier.weight(1f))
+                        GalleryStudioTile(title = "Passport Photo", subtitle = "3 official sizes", icon = Icons.Rounded.Badge, onClick = {}, modifier = Modifier.weight(1f))
+                    }
                 }
 
-                // Sample 2-column gallery cards
+                // Sample 2-column portrait gallery cards
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    listOf("Sunset Sketch" to "Edited Dec 14, 2026", "Watercolor Bird" to "Edited Dec 12, 2026").forEach { (title, date) ->
+                    listOf("Sunset Sketch" to "Edited Dec 18, 2026", "Watercolor Bird" to "Edited Dec 15, 2026").forEach { (title, date) ->
                         Card(
                             modifier = Modifier
                                 .weight(1f)
@@ -492,10 +497,10 @@ fun GalleryAndPassportChromePreview() {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(120.dp)
-                                            .clip(RoundedCornerShape(14.dp))
+                                            .height(170.dp)
+                                            .clip(RoundedCornerShape(16.dp))
                                             .background(StudioControl)
-                                            .border(1.dp, StudioOutline, RoundedCornerShape(14.dp)),
+                                            .border(1.dp, StudioOutline, RoundedCornerShape(16.dp)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(Icons.Rounded.Brush, contentDescription = null, tint = StudioMutedText, modifier = Modifier.size(30.dp))
@@ -576,7 +581,7 @@ fun VisualHsvColorPickerPreview() {
             contentAlignment = Alignment.Center
         ) {
             ColorMixerCardContent(
-                initialColor = Color(0xFF6342AD),
+                initialColor = Color(0xFF0066FF),
                 onColorMixed = {},
                 onDismiss = {}
             )
@@ -733,36 +738,33 @@ fun MovableStickerCanvasPreview() {
                     style = Stroke(width = 12f, cap = StrokeCap.Round)
                 )
 
-                // Live sticker selection overlay with dashed Iris border & corner resize/rotate knob
-                drawStickerSelectionOverlay(sticker = sticker, accentColor = selectionAccent, canvasScale = 1f)
+                // Live sticker selection overlay with crisp technical studio blue frame & corner handle
+                drawStickerSelectionOverlay(sticker = sticker, accentColor = AtelierSelectionBlue, canvasScale = 1f)
             }
 
-            // Minimal 2-cluster glossy Top HUD
-            Box(
+            // Sculpted 2-Capsule Atelier Top HUD
+            GlossyCanvasTopHud(
+                canUndo = true,
+                canRedo = false,
+                isAnimationDockVisible = false,
+                symmetryMode = SymmetryMode.NONE,
+                canvasScale = 1f,
+                canvasOffsetX = 0f,
+                canvasOffsetY = 0f,
+                saveStatus = DrawingViewModel.ProjectSaveStatus.SAVED,
+                hasActiveProject = false,
+                onGalleryClick = {},
+                onUndo = {},
+                onRedo = {},
+                onResetZoom = {},
+                onLayersClick = {},
+                onToggleAnimationDock = {},
+                onOpenStudioMenu = {},
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 14.dp)
                     .align(Alignment.TopCenter)
-            ) {
-                Row(
-                    modifier = Modifier.align(Alignment.CenterStart),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    GlossyIconButton(contentDescription = "Gallery", icon = Icons.Rounded.GridView, visualSize = 40.dp, onClick = {})
-                    GlossyIconButton(contentDescription = "Undo", icon = Icons.AutoMirrored.Rounded.Undo, visualSize = 40.dp, onClick = {})
-                    GlossyIconButton(contentDescription = "Redo", icon = Icons.AutoMirrored.Rounded.Redo, visualSize = 40.dp, enabled = false, onClick = {})
-                }
-                Row(
-                    modifier = Modifier.align(Alignment.CenterEnd),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    GlossyIconButton(contentDescription = "Layers", icon = Icons.Rounded.Layers, visualSize = 40.dp, onClick = {})
-                    GlossyIconButton(contentDescription = "Animate", icon = Icons.Rounded.Animation, visualSize = 40.dp, onClick = {})
-                    GlossyIconButton(contentDescription = "More", icon = Icons.Rounded.MoreHoriz, visualSize = 40.dp, onClick = {})
-                }
-            }
+            )
 
             // Floating Porcelain Gloss Sticker Action Bar above bottom dock
             GlossyStickerActionBar(
@@ -791,6 +793,42 @@ fun MovableStickerCanvasPreview() {
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 10.dp)
+            )
+        }
+    }
+}
+
+/**
+ * 8. Atelier Visual Studio Menu Sheet (Live Paper Swatches, 4-Way Symmetry, Export, Preferences)
+ */
+@Preview(name = "Atelier Studio Menu Sheet", showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+fun AtelierStudioMenuSheetPreview() {
+    DrawingoTheme(themeMode = DrawingoThemeMode.LIGHT) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(StudioSurface)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 20.dp)
+        ) {
+            StudioMenuSheetContent(
+                paperStyle = CanvasPaperStyle.GRID,
+                symmetryMode = SymmetryMode.QUAD,
+                themeMode = DrawingoThemeMode.LIGHT,
+                reducedMotionEnabled = false,
+                savedCutouts = emptyList(),
+                onSelectPaperStyle = {},
+                onSelectSymmetryMode = {},
+                onSelectThemeMode = {},
+                onToggleReducedMotion = {},
+                onOpenCutoutStudio = {},
+                onDropSavedCutout = {},
+                onOpenPassportStudio = {},
+                onFocusModeClick = {},
+                onSaveProject = {},
+                onExportClick = {},
+                onClearRequest = {}
             )
         }
     }

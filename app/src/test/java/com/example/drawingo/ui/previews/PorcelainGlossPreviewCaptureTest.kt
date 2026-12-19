@@ -83,4 +83,9 @@ class PorcelainGlossPreviewCaptureTest {
     fun renderMovableStickerCanvas() = capture("09_movable_sticker") {
         MovableStickerCanvasPreview()
     }
+
+    @Test
+    fun renderAtelierStudioMenuSheet() = capture("10_studio_menu_sheet") {
+        AtelierStudioMenuSheetPreview()
+    }
 }

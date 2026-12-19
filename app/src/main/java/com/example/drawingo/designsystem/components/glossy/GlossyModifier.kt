@@ -63,74 +63,76 @@ internal data class GlossyVisualTokens(
 internal fun glossyTokensFor(style: GlossyStyle, darkTheme: Boolean): GlossyVisualTokens {
     return when (style) {
         GlossyStyle.PrimaryJewel -> if (darkTheme) {
+            // Inverted Alabaster Liquid Ceramic on Dark Obsidian canvas
             GlossyVisualTokens(
                 bodyGradient = listOf(IrisDarkTop, IrisDarkMid, IrisDarkBottom),
-                rimTop = Color.White.copy(alpha = 0.50f),
-                rimMid = Color.White.copy(alpha = 0.14f),
-                rimBottom = Color.Black.copy(alpha = 0.30f),
-                sheenTopAlpha = 0.36f,
-                bottomBounceAlpha = 0.10f,
-                shadowColor = Color(0xFF3E2278),
-                contentColor = Color.White
+                rimTop = Color.White,
+                rimMid = Color(0xFFE2E8F4),
+                rimBottom = Color(0xFFB7C3D8),
+                sheenTopAlpha = 0.85f,
+                bottomBounceAlpha = 0.30f,
+                shadowColor = Color.Black,
+                contentColor = Color(0xFF11141C)
             )
         } else {
+            // Sculpted Piano-Obsidian Ceramic Gloss on Pure Gallery White
             GlossyVisualTokens(
                 bodyGradient = listOf(IrisGlossTop, IrisGlossMid, IrisGlossBottom),
-                rimTop = Color.White.copy(alpha = 0.58f),
-                rimMid = Color.White.copy(alpha = 0.16f),
-                rimBottom = Color.Black.copy(alpha = 0.18f),
-                sheenTopAlpha = 0.44f,
+                rimTop = Color.White.copy(alpha = 0.44f),
+                rimMid = Color.White.copy(alpha = 0.14f),
+                rimBottom = Color.Black.copy(alpha = 0.55f),
+                sheenTopAlpha = 0.34f,
                 bottomBounceAlpha = 0.12f,
-                shadowColor = IrisGlossBottom,
+                shadowColor = Color(0xFF0E1320),
                 contentColor = Color.White
             )
         }
 
         GlossyStyle.Porcelain -> if (darkTheme) {
             GlossyVisualTokens(
-                bodyGradient = listOf(Color(0xFF2B3144), Color(0xFF222737), Color(0xFF1A1E2B)),
-                rimTop = Color.White.copy(alpha = 0.24f),
-                rimMid = Color(0xFF3E455C),
-                rimBottom = Color.Black.copy(alpha = 0.45f),
-                sheenTopAlpha = 0.16f,
-                bottomBounceAlpha = 0.05f,
+                bodyGradient = listOf(Color(0xFF2E3446), Color(0xFF232836), Color(0xFF191D28)),
+                rimTop = Color.White.copy(alpha = 0.28f),
+                rimMid = Color(0xFF434B63),
+                rimBottom = Color.Black.copy(alpha = 0.50f),
+                sheenTopAlpha = 0.18f,
+                bottomBounceAlpha = 0.06f,
                 shadowColor = Color.Black,
                 contentColor = Color.White
             )
         } else {
             GlossyVisualTokens(
-                bodyGradient = listOf(Color(0xFFFFFFFF), Color(0xFFF6F8FC), Color(0xFFE9EEF6)),
-                rimTop = Color(0xFFE4E9F4),
-                rimMid = Color(0xFFD0D8E8),
-                rimBottom = Color(0xFFB6C1D6),
-                sheenTopAlpha = 0.92f,
-                bottomBounceAlpha = 0.45f,
-                shadowColor = Color(0xFF1E2942),
-                contentColor = Color(0xFF161924)
+                bodyGradient = listOf(Color(0xFFFFFFFF), Color(0xFFF8FAFE), Color(0xFFE9EFF8)),
+                rimTop = Color(0xFFE7EDF7),
+                rimMid = Color(0xFFCFD8E8),
+                rimBottom = Color(0xFFB1BDD3),
+                sheenTopAlpha = 0.96f,
+                bottomBounceAlpha = 0.52f,
+                shadowColor = Color(0xFF182238),
+                contentColor = Color(0xFF12151E)
             )
         }
 
         GlossyStyle.TonalAccent -> if (darkTheme) {
             GlossyVisualTokens(
-                bodyGradient = listOf(Color(0xFF47366B), Color(0xFF3A2B58), Color(0xFF2E2147)),
-                rimTop = IrisRim.copy(alpha = 0.55f),
-                rimMid = IrisRim.copy(alpha = 0.28f),
-                rimBottom = Color.Black.copy(alpha = 0.30f),
+                bodyGradient = listOf(Color(0xFF3A4259), Color(0xFF2E3548), Color(0xFF242A3A)),
+                rimTop = Color.White.copy(alpha = 0.34f),
+                rimMid = Color(0xFF56607B),
+                rimBottom = Color.Black.copy(alpha = 0.40f),
                 sheenTopAlpha = 0.24f,
                 bottomBounceAlpha = 0.08f,
-                shadowColor = Color(0xFF261844),
-                contentColor = Color(0xFFF2ECFD)
+                shadowColor = Color.Black,
+                contentColor = Color.White
             )
         } else {
             GlossyVisualTokens(
-                bodyGradient = listOf(IrisSoftTop, Color(0xFFEDE4FC), IrisSoftBottom),
+                bodyGradient = listOf(Color(0xFFF3F6FC), Color(0xFFE8EEF8), Color(0xFFDCE4F2)),
                 rimTop = Color.White,
-                rimMid = IrisRim.copy(alpha = 0.72f),
-                rimBottom = IrisRim,
-                sheenTopAlpha = 0.72f,
-                bottomBounceAlpha = 0.28f,
-                shadowColor = IrisGlossMid,
-                contentColor = IrisGlossMid
+                rimMid = Color(0xFFC2CEE2),
+                rimBottom = Color(0xFFA6B4CC),
+                sheenTopAlpha = 0.85f,
+                bottomBounceAlpha = 0.36f,
+                shadowColor = Color(0xFF182238),
+                contentColor = Color(0xFF12151E)
             )
         }
 

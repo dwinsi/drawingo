@@ -119,6 +119,8 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.drawingo.R
 import com.example.drawingo.animation.QuickMagicRenderer.processMagicStroke
+import com.example.drawingo.data.DefaultDrawingoObjectRepository
+import com.example.drawingo.data.DrawingDatabase
 import com.example.drawingo.designsystem.components.glossy.GlossyDialog
 import com.example.drawingo.designsystem.components.glossy.GlossyDockSurface
 import com.example.drawingo.designsystem.components.glossy.GlossyIconButton
@@ -131,6 +133,7 @@ import com.example.drawingo.model.DrawingTool
 import com.example.drawingo.model.DrawingoPalette
 import com.example.drawingo.model.DrawnStroke
 import com.example.drawingo.model.SymmetryMode
+import com.example.drawingo.theme.AtelierSelectionBlue
 import com.example.drawingo.theme.DrawingoThemeMode
 import com.example.drawingo.theme.LocalReducedMotion
 import com.example.drawingo.theme.StudioAccent
@@ -171,18 +174,7 @@ fun DrawingCanvas(
     onToggleReducedMotion: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val caddyPreferences = remember {
-        context.getSharedPreferences("drawingo_preferences", android.content.Context.MODE_PRIVATE).also { preferences ->
-            if (preferences.getInt("tool_caddy_layout_version", 0) < 4) {
-                preferences.edit()
-                    .putInt("tool_caddy_layout_version", 4)
-                    .putFloat("tool_caddy_offset_y_dp", 0f)
-                    .apply()
-            }
-        }
-    }
     val selectedTool by viewModel.selectedTool.collectAsState()
-    val recentTools by viewModel.recentTools.collectAsState()
     val selectedColor by viewModel.selectedColor.collectAsState()
     val selectedStrokeWidth by viewModel.selectedStrokeWidth.collectAsState()
     val selectedPaperStyle by viewModel.selectedPaperStyle.collectAsState()
@@ -191,12 +183,20 @@ fun DrawingCanvas(
     val canRedo by viewModel.canRedo.collectAsState()
     val selectedEraserWidth by viewModel.selectedEraserWidth.collectAsState()
     val canvasReady by viewModel.canvasReady.collectAsState()
+    val currentProjectId by viewModel.currentProjectId.collectAsState()
+    val saveStatus by viewModel.projectSaveStatus.collectAsState()
+
+    val cutoutRepository = remember(context) {
+        DefaultDrawingoObjectRepository(DrawingDatabase.getDatabase(context).drawingoObjectDao())
+    }
+    val savedCutouts by cutoutRepository.getAllObjects().collectAsState(initial = emptyList())
 
     val canvasScale by viewModel.canvasScale.collectAsState()
     val canvasOffsetX by viewModel.canvasOffsetX.collectAsState()
     val canvasOffsetY by viewModel.canvasOffsetY.collectAsState()
 
     var isToolDrawerExpanded by remember { mutableStateOf(false) }
+    var isScrubbingSize by remember { mutableStateOf(false) }
     val activeStrokesState = viewModel.activeStrokes.collectAsState()
     val isDrawingActive by viewModel.isDrawing.collectAsState()
     val isDrawing = isDrawingActive && !isToolDrawerExpanded
@@ -210,17 +210,8 @@ fun DrawingCanvas(
 
     var toolDockHeightPx by remember { mutableIntStateOf(0) }
     var canvasBoundsPx by remember { mutableStateOf(IntSize.Zero) }
-    var toolCaddyOffsetYDp by remember {
-        mutableFloatStateOf(caddyPreferences.getFloat("tool_caddy_offset_y_dp", 0f))
-    }
-    var toolCaddyOnLeft by remember {
-        mutableStateOf(
-            caddyPreferences.getBoolean("tool_caddy_on_left", false)
-        )
-    }
-    var isToolCaddyExpanded by remember { mutableStateOf(false) }
     var showClearConfirmDialog by remember { mutableStateOf(false) }
-    var showAppearanceDialog by remember { mutableStateOf(false) }
+    var showStudioSheet by remember { mutableStateOf(false) }
 
     val showTextPrompt by viewModel.showTextPrompt.collectAsState()
     val textPromptInitialValue by viewModel.textPromptInitialValue.collectAsState()
@@ -228,6 +219,7 @@ fun DrawingCanvas(
     LaunchedEffect(isDrawing) {
         if (isDrawing) {
             isToolDrawerExpanded = false
+            isScrubbingSize = false
         }
     }
     
@@ -237,7 +229,6 @@ fun DrawingCanvas(
     val selectedStrokes by viewModel.selectedStrokes.collectAsState()
     val lassoTransform by viewModel.lassoTransform.collectAsState()
 
-    var showPaperStyleMenu by remember { mutableStateOf(false) }
     var showLayersMenu by remember { mutableStateOf(false) }
     var showAnimationDock by remember { mutableStateOf(false) }
     var isZenMode by remember { mutableStateOf(false) }
@@ -485,7 +476,6 @@ fun DrawingCanvas(
                 stickers.firstOrNull { it.id == id }
             }
             if (activeSelectedSticker != null && !isZenMode) {
-                val selectionAccent = StudioAccentUi
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     withTransform({
                         translate(canvasOffsetX, canvasOffsetY)
@@ -493,7 +483,7 @@ fun DrawingCanvas(
                     }) {
                         drawStickerSelectionOverlay(
                             sticker = activeSelectedSticker,
-                            accentColor = selectionAccent,
+                            accentColor = AtelierSelectionBlue,
                             canvasScale = canvasScale
                         )
                     }
@@ -501,92 +491,28 @@ fun DrawingCanvas(
             }
         }
 
-        // Minimal 2-Cluster Glossy Top HUD (always reachable, gently fades while drawing)
+        // Sculpted 2-Capsule Atelier Top HUD + Smart Zoom/Save Micro-Pill
         if (!isZenMode) {
             GlossyCanvasTopHud(
                 canUndo = canUndo,
                 canRedo = canRedo,
                 isAnimationDockVisible = showAnimationDock,
                 symmetryMode = symmetryMode,
-                reducedMotionEnabled = reducedMotion,
-                themeMode = themeMode,
-                toolCaddyOnLeft = toolCaddyOnLeft,
-                viewModel = viewModel,
+                canvasScale = canvasScale,
+                canvasOffsetX = canvasOffsetX,
+                canvasOffsetY = canvasOffsetY,
+                saveStatus = saveStatus,
+                hasActiveProject = currentProjectId != null,
                 onGalleryClick = onNavigateBack,
                 onUndo = { viewModel.undo() },
                 onRedo = { viewModel.redo() },
+                onResetZoom = { viewModel.resetPanAndZoom() },
                 onLayersClick = { showLayersMenu = true },
                 onToggleAnimationDock = {
                     showAnimationDock = !showAnimationDock
                     if (showAnimationDock) isToolDrawerExpanded = false
                 },
-                onObjectArClick = onNavigateToCutoutStudio,
-                onPassportPhotoClick = onNavigateToPassportScreen,
-                onPaperStyleClick = { showPaperStyleMenu = true },
-                onToggleSymmetry = { viewModel.toggleSymmetryMode() },
-                onFocusModeClick = { isZenMode = true },
-                onAppearanceClick = { showAppearanceDialog = true },
-                onToggleToolCaddySide = {
-                    toolCaddyOnLeft = !toolCaddyOnLeft
-                    toolCaddyOffsetYDp = 0f
-                    caddyPreferences.edit()
-                        .putBoolean("tool_caddy_on_left", toolCaddyOnLeft)
-                        .putFloat("tool_caddy_offset_y_dp", 0f)
-                        .apply()
-                },
-                onToggleReducedMotion = { onToggleReducedMotion(reducedMotion) },
-                onSaveEditableProject = {
-                    viewModel.saveCurrentProject(viewModel.defaultProjectName(), context) {
-                        android.widget.Toast.makeText(
-                            context,
-                            context.getString(R.string.canvas_project_saved_toast),
-                            android.widget.Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                },
-                onExportClick = { format ->
-                    val visibleStrokes = layers
-                        .filter { it.isVisible && it.opacity > 0f }
-                        .flatMap { layer ->
-                            layer.frames.getOrNull(currentFrameIndex)?.strokes.orEmpty().map { stroke ->
-                                stroke.copy(alpha = stroke.alpha * layer.opacity.coerceIn(0f, 1f))
-                            }
-                        }
-                    val targetWidth = viewModel.screenWidth.toInt().coerceAtLeast(100)
-                    val targetHeight = viewModel.screenHeight.toInt().coerceAtLeast(100)
-                    val bgPathSnapshot = backgroundImagePath
-                    val stickersSnapshot = stickers
-                    mainScope.launch {
-                        val savedUri = withContext(Dispatchers.Default) {
-                            val bitmap = CanvasBitmapUtils.createBitmapFromStrokes(
-                                strokes = visibleStrokes,
-                                screenWidth = targetWidth,
-                                screenHeight = targetHeight,
-                                backgroundImagePath = bgPathSnapshot,
-                                stickers = stickersSnapshot
-                            )
-                            try {
-                                withContext(Dispatchers.IO) {
-                                    ExportUtils.saveBitmapToGallery(
-                                        context,
-                                        bitmap,
-                                        "Drawingo_${System.currentTimeMillis()}",
-                                        format == "PNG"
-                                    )
-                                }
-                            } finally {
-                                if (!bitmap.isRecycled) bitmap.recycle()
-                            }
-                        }
-                        val message = if (savedUri != null) {
-                            context.getString(R.string.canvas_export_success_toast, format)
-                        } else {
-                            context.getString(R.string.canvas_export_failed_toast)
-                        }
-                        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
-                    }
-                },
-                onClearRequest = { showClearConfirmDialog = true },
+                onOpenStudioMenu = { showStudioSheet = true },
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
@@ -596,13 +522,28 @@ fun DrawingCanvas(
             )
         }
 
-        // Floating Porcelain Gloss Sticker Action Bar above the bottom dock
+        // Floating Porcelain Gloss Sticker Action Bar & Live Brush-Size Bubble above the bottom dock
         val stickerDockOffsetDp = with(LocalDensity.current) {
             if (toolDockHeightPx > 0) toolDockHeightPx.toDp() + 12.dp else 108.dp
         }
+        AnimatedVisibility(
+            visible = !isZenMode && !showAnimationDock && isScrubbingSize,
+            enter = fadeIn(tween(if (reducedMotion) 0 else 120)),
+            exit = fadeOut(tween(if (reducedMotion) 0 else 140)),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = stickerDockOffsetDp)
+        ) {
+            LiveBrushSizeBubble(
+                tool = selectedTool,
+                strokeWidth = if (selectedTool == DrawingTool.ERASER) selectedEraserWidth else selectedStrokeWidth,
+                color = selectedColor
+            )
+        }
+
         val canBringStickerToFront = selectedStickerId != null && stickers.size > 1 && stickers.lastOrNull()?.id != selectedStickerId
         AnimatedVisibility(
-            visible = !isZenMode && !showAnimationDock && selectedStickerId != null,
+            visible = !isZenMode && !showAnimationDock && !isScrubbingSize && selectedStickerId != null,
             enter = fadeIn(tween(if (reducedMotion) 0 else 160)) + slideInVertically(initialOffsetY = { it / 2 }),
             exit = fadeOut(tween(if (reducedMotion) 0 else 160)) + slideOutVertically(targetOffsetY = { it / 2 }),
             modifier = Modifier
@@ -626,7 +567,7 @@ fun DrawingCanvas(
             )
         }
 
-        // Mutually exclusive bottom dock: Drawing Tool Dock OR Animation Dock
+        // Mutually exclusive bottom dock: Atelier Physical Tool Island OR Animation Dock
         if (!isZenMode && !showAnimationDock) {
             StudioToolDock(
                 selectedTool = selectedTool,
@@ -634,11 +575,15 @@ fun DrawingCanvas(
                 selectedEraserWidth = selectedEraserWidth,
                 selectedColor = selectedColor,
                 isExpanded = isToolDrawerExpanded,
-                onExpandedChange = { isToolDrawerExpanded = it },
+                onExpandedChange = {
+                    isToolDrawerExpanded = it
+                    if (!it) isScrubbingSize = false
+                },
                 onColorSelected = { viewModel.setColor(it) },
                 onToolSelected = { viewModel.setTool(it) },
                 onStrokeWidthSelected = { viewModel.setStrokeWidth(it) },
                 onEraserWidthSelected = { viewModel.setEraserWidth(it) },
+                onSizeScrubbingChange = { isScrubbingSize = it },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
@@ -646,52 +591,6 @@ fun DrawingCanvas(
                     .padding(horizontal = 12.dp, vertical = 8.dp)
                     .onSizeChanged { toolDockHeightPx = it.height }
                     .graphicsLayer { alpha = if (isToolDrawerExpanded) 1f else controlsAlpha }
-                    .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Main)
-                                event.changes.forEach { it.consume() }
-                            }
-                        }
-                    }
-            )
-        }
-
-        if ((isZenMode || !showAnimationDock) && toolDockHeightPx > 0 && recentTools.isNotEmpty()) {
-            val density = LocalDensity.current.density
-            val toolDockHeight = toolDockHeightPx / density
-            val canvasHeight = canvasBoundsPx.height / density
-            val caddyHeight = 196f
-            val baseY = canvasHeight - toolDockHeight - caddyHeight - 12f
-            val minY = 48f
-            val maxY = (canvasHeight - toolDockHeight - caddyHeight - 12f).coerceAtLeast(minY)
-            val caddyY = (baseY + toolCaddyOffsetYDp).coerceIn(minY, maxY)
-            val effectiveOffsetY = caddyY - baseY
-            RecentToolCaddy(
-                tools = recentTools,
-                selectedTool = selectedTool,
-                isExpanded = isToolCaddyExpanded,
-                onToggleExpanded = { isToolCaddyExpanded = !isToolCaddyExpanded },
-                onToolSelected = {
-                    viewModel.setTool(it)
-                    isToolCaddyExpanded = false
-                },
-                isOnLeft = toolCaddyOnLeft,
-                onDrag = { dragAmount ->
-                    val nextY = (caddyY + dragAmount.y / density).coerceIn(minY, maxY)
-                    toolCaddyOffsetYDp = nextY - baseY
-                },
-                onDragFinished = {
-                    caddyPreferences.edit()
-                        .putFloat("tool_caddy_offset_y_dp", toolCaddyOffsetYDp)
-                        .apply()
-                },
-                modifier = Modifier
-                    .align(if (toolCaddyOnLeft) Alignment.BottomStart else Alignment.BottomEnd)
-                    .offset(
-                        y = -(toolDockHeight.dp + 12.dp) + effectiveOffsetY.dp
-                    )
-                    .graphicsLayer { alpha = controlsAlpha }
                     .pointerInput(Unit) {
                         awaitPointerEventScope {
                             while (true) {
@@ -733,40 +632,6 @@ fun DrawingCanvas(
                 onConfirm = {
                     viewModel.clearCanvas()
                     showClearConfirmDialog = false
-                }
-            )
-        }
-
-        if (showAppearanceDialog) {
-            GlossyDialog(
-                title = stringResource(R.string.canvas_action_appearance),
-                onDismissRequest = { showAppearanceDialog = false },
-                dismissLabel = stringResource(R.string.common_close),
-                content = {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        DrawingoThemeMode.entries.forEach { mode ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (themeMode == mode) StudioAccentSoft else Color.Transparent)
-                                    .selectable(
-                                        selected = themeMode == mode,
-                                        role = Role.RadioButton,
-                                        onClick = {
-                                            onThemeModeChange(mode)
-                                            showAppearanceDialog = false
-                                        }
-                                    )
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(selected = themeMode == mode, onClick = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text(mode.label, color = StudioText, style = MaterialTheme.typography.bodyLarge)
-                            }
-                        }
-                    }
                 }
             )
         }
@@ -854,60 +719,74 @@ fun DrawingCanvas(
             )
         }
 
-        if (showPaperStyleMenu) {
-            GlossyDialog(
-                title = stringResource(R.string.canvas_action_paper_style),
-                onDismissRequest = { showPaperStyleMenu = false },
-                dismissLabel = stringResource(R.string.common_close),
-                content = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CanvasPaperStyle.entries.forEach { style ->
-                            val labelRes = when (style) {
-                                CanvasPaperStyle.PURE_WHITE -> R.string.paper_pure_white
-                                CanvasPaperStyle.GRID -> R.string.paper_grid
-                                CanvasPaperStyle.RULED -> R.string.paper_ruled
-                                CanvasPaperStyle.KRAFT -> R.string.paper_kraft
-                            }
-                            val isSelected = style == selectedPaperStyle
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isSelected) StudioAccentSoft else StudioControl)
-                                    .border(
-                                        width = if (isSelected) 1.5.dp else 1.dp,
-                                        color = if (isSelected) StudioAccentUi else StudioOutline,
-                                        shape = RoundedCornerShape(14.dp)
-                                    )
-                                    .selectable(
-                                        selected = isSelected,
-                                        role = Role.RadioButton,
-                                        onClick = {
-                                            viewModel.setPaperStyle(style)
-                                            showPaperStyleMenu = false
-                                        }
-                                    )
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = stringResource(labelRes),
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (isSelected) StudioAccentUi else StudioText
-                                )
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
-                                        contentDescription = null,
-                                        tint = StudioAccentUi,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
+        if (showStudioSheet) {
+            StudioMenuSheet(
+                paperStyle = selectedPaperStyle,
+                symmetryMode = symmetryMode,
+                themeMode = themeMode,
+                reducedMotionEnabled = reducedMotion,
+                savedCutouts = savedCutouts,
+                onDismiss = { showStudioSheet = false },
+                onSelectPaperStyle = { viewModel.setPaperStyle(it) },
+                onSelectSymmetryMode = { viewModel.setSymmetryMode(it) },
+                onSelectThemeMode = onThemeModeChange,
+                onToggleReducedMotion = { onToggleReducedMotion(reducedMotion) },
+                onOpenCutoutStudio = onNavigateToCutoutStudio,
+                onDropSavedCutout = { bitmap -> viewModel.addStickerBitmap(context, bitmap) },
+                onOpenPassportStudio = onNavigateToPassportScreen,
+                onFocusModeClick = { isZenMode = true },
+                onSaveProject = {
+                    viewModel.saveCurrentProject(viewModel.defaultProjectName(), context) {
+                        android.widget.Toast.makeText(
+                            context,
+                            context.getString(R.string.canvas_project_saved_toast),
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                },
+                onExportClick = { format ->
+                    val visibleStrokes = layers
+                        .filter { it.isVisible && it.opacity > 0f }
+                        .flatMap { layer ->
+                            layer.frames.getOrNull(currentFrameIndex)?.strokes.orEmpty().map { stroke ->
+                                stroke.copy(alpha = stroke.alpha * layer.opacity.coerceIn(0f, 1f))
                             }
                         }
+                    val targetWidth = viewModel.screenWidth.toInt().coerceAtLeast(100)
+                    val targetHeight = viewModel.screenHeight.toInt().coerceAtLeast(100)
+                    val bgPathSnapshot = backgroundImagePath
+                    val stickersSnapshot = stickers
+                    mainScope.launch {
+                        val savedUri = withContext(Dispatchers.Default) {
+                            val bitmap = CanvasBitmapUtils.createBitmapFromStrokes(
+                                strokes = visibleStrokes,
+                                screenWidth = targetWidth,
+                                screenHeight = targetHeight,
+                                backgroundImagePath = bgPathSnapshot,
+                                stickers = stickersSnapshot
+                            )
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    ExportUtils.saveBitmapToGallery(
+                                        context,
+                                        bitmap,
+                                        "Drawingo_${System.currentTimeMillis()}",
+                                        format == "PNG"
+                                    )
+                                }
+                            } finally {
+                                if (!bitmap.isRecycled) bitmap.recycle()
+                            }
+                        }
+                        val message = if (savedUri != null) {
+                            context.getString(R.string.canvas_export_success_toast, format)
+                        } else {
+                            context.getString(R.string.canvas_export_failed_toast)
+                        }
+                        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
                     }
-                }
+                },
+                onClearRequest = { showClearConfirmDialog = true }
             )
         }
 

@@ -994,6 +994,10 @@ class DrawingViewModel(private val drawingDao: DrawingDao) : ViewModel() {
         _selectedPaperStyle.value = style
     }
 
+    fun setSymmetryMode(mode: com.example.drawingo.model.SymmetryMode) {
+        _symmetryMode.value = mode
+    }
+
     fun toggleSymmetryMode() {
         _symmetryMode.value = when (_symmetryMode.value) {
             com.example.drawingo.model.SymmetryMode.NONE -> com.example.drawingo.model.SymmetryMode.HORIZONTAL
