@@ -194,6 +194,7 @@ fun GlossyChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null,
+    enabled: Boolean = true,
     selectedStyle: GlossyStyle = GlossyStyle.TonalAccent,
     unselectedStyle: GlossyStyle = GlossyStyle.Porcelain
 ) {
@@ -208,6 +209,7 @@ fun GlossyChip(
             .defaultMinSize(minHeight = 48.dp)
             .selectable(
                 selected = selected,
+                enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Tab,
@@ -221,6 +223,7 @@ fun GlossyChip(
                     style = style,
                     shape = CircleShape,
                     pressed = pressed,
+                    enabled = enabled,
                     restingElevation = if (selected) 5.dp else 3.dp
                 )
                 .padding(horizontal = 14.dp, vertical = 8.dp),

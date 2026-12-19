@@ -59,6 +59,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.drawingo.ar.ui.ArCameraStudioDock
+import com.example.drawingo.ar.ui.ArPlacedSticker
+import com.example.drawingo.ar.ui.ArStageMode
+import com.example.drawingo.ar.ui.ArStickerStyle
 import com.example.drawingo.ar.ui.DrawingoObjectDockControls
 import com.example.drawingo.designsystem.components.glossy.GlossyChip
 import com.example.drawingo.designsystem.components.glossy.GlossyColorOrb
@@ -829,6 +833,155 @@ fun AtelierStudioMenuSheetPreview() {
                 onSaveProject = {},
                 onExportClick = {},
                 onClearRequest = {}
+            )
+        }
+    }
+}
+
+/**
+ * 9. AR Sticker Live Camera Studio Preview (Multi-Sticker Zoom/Rotate/Flip/Vinyl + Shutter + Atelier Dock)
+ */
+@Preview(name = "AR Sticker Camera Studio", showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+fun ArStickerCameraStudioPreview() {
+    DrawingoTheme(themeMode = DrawingoThemeMode.LIGHT) {
+        val dummyBitmap = android.graphics.Bitmap.createBitmap(120, 120, android.graphics.Bitmap.Config.ARGB_8888)
+        val activeSticker = ArPlacedSticker(
+            id = 1L,
+            bitmap = dummyBitmap,
+            scale = 1.25f,
+            rotationDegrees = -12f,
+            flipHorizontal = false,
+            style = ArStickerStyle.VINYL,
+            shadowEnabled = true
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(Color(0xFF283449), Color(0xFF3E4F6B), Color(0xFF212B3D))
+                    )
+                )
+        ) {
+            // Simulated live camera viewfinder scene + Vinyl die-cut AR sticker + selection frame
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                // Soft bokeh sunlight spots in simulated camera viewfinder
+                drawCircle(Color(0x33FFD166), radius = 140f, center = Offset(size.width * 0.22f, size.height * 0.24f))
+                drawCircle(Color(0x2838BDF8), radius = 180f, center = Offset(size.width * 0.80f, size.height * 0.34f))
+
+                val stickerCenter = Offset(size.width * 0.5f, size.height * 0.36f)
+                val stickerW = size.width * 0.44f
+                val stickerH = size.width * 0.44f
+
+                // Grounded AR contact shadow
+                drawOval(
+                    color = Color.Black.copy(alpha = 0.36f),
+                    topLeft = Offset(stickerCenter.x - stickerW * 0.36f, stickerCenter.y + stickerH * 0.44f),
+                    size = androidx.compose.ui.geometry.Size(stickerW * 0.72f, 28f)
+                )
+
+                // Vinyl white die-cut sticker illustration tilted at -12 degrees
+                withTransform({
+                    translate(stickerCenter.x, stickerCenter.y)
+                    rotate(-12f, pivot = Offset.Zero)
+                }) {
+                    drawRoundRect(
+                        color = Color.White,
+                        topLeft = Offset(-stickerW / 2f - 10f, -stickerH / 2f - 10f),
+                        size = androidx.compose.ui.geometry.Size(stickerW + 20f, stickerH + 20f),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(44f, 44f)
+                    )
+                    drawRoundRect(
+                        color = Color(0xFFFFE7A8),
+                        topLeft = Offset(-stickerW / 2f, -stickerH / 2f),
+                        size = androidx.compose.ui.geometry.Size(stickerW, stickerH),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(36f, 36f)
+                    )
+                    drawCircle(Color(0xFFFF8C42), radius = stickerW * 0.18f, center = Offset(stickerW * 0.18f, -stickerH * 0.18f))
+                    val peak = Path().apply {
+                        moveTo(-stickerW * 0.34f, stickerH * 0.28f)
+                        lineTo(-stickerW * 0.04f, -stickerH * 0.10f)
+                        lineTo(stickerW * 0.34f, stickerH * 0.28f)
+                        close()
+                    }
+                    drawPath(peak, color = Color(0xFF2563EB))
+                }
+
+                // Crisp Atelier AR selection frame
+                val previewSticker = CanvasSticker(
+                    id = 1L,
+                    imagePath = "",
+                    centerX = stickerCenter.x,
+                    centerY = stickerCenter.y,
+                    width = stickerW + 22f,
+                    height = stickerH + 22f,
+                    rotationDegrees = -12f,
+                    scale = 1f
+                )
+                drawStickerSelectionOverlay(sticker = previewSticker, accentColor = AtelierSelectionBlue, canvasScale = 1f)
+            }
+
+            // Frosted Top Camera Bar
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GlossyIconButton(contentDescription = "Back", icon = Icons.AutoMirrored.Rounded.ArrowBack, style = GlossyStyle.FrostedCamera, visualSize = 40.dp, onClick = {})
+                    GlossyPillButton(text = "Stickers (2)", leadingIcon = Icons.Rounded.PhotoLibrary, style = GlossyStyle.FrostedCamera, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp), onClick = {})
+                    GlossyPillButton(text = "3s", leadingIcon = Icons.Rounded.Tune, style = GlossyStyle.TonalAccent, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp), onClick = {})
+                    GlossyPillButton(text = "Canvas", leadingIcon = Icons.Rounded.AutoFixHigh, style = GlossyStyle.PrimaryJewel, contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp), onClick = {})
+                }
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "Drag to move · Pinch to zoom & rotate",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color(0x8812151E))
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                    )
+                }
+            }
+
+            // Full Atelier AR Camera Studio Dock (Shutter + Transform sliders & quick chips)
+            ArCameraStudioDock(
+                activeSticker = activeSticker,
+                stickerCount = 2,
+                stageMode = ArStageMode.ARRANGE,
+                doodleColor = Color.White,
+                hasDoodles = false,
+                isHarmonized = true,
+                isCapturing = false,
+                initialExpanded = true,
+                onCaptureClick = {},
+                onStageModeChange = {},
+                onToggleHarmonize = {},
+                onScaleChange = {},
+                onRotationChange = {},
+                onToggleFlip = {},
+                onResetTransform = {},
+                onDuplicateSticker = {},
+                onDeleteSticker = {},
+                onStyleSelected = {},
+                onToggleShadow = {},
+                onAlphaChange = {},
+                onMotionSelected = {},
+                onDoodleColorSelected = {},
+                onUndoDoodle = {},
+                onClearDoodles = {},
+                modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
     }

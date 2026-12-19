@@ -88,4 +88,9 @@ class PorcelainGlossPreviewCaptureTest {
     fun renderAtelierStudioMenuSheet() = capture("10_studio_menu_sheet") {
         AtelierStudioMenuSheetPreview()
     }
+
+    @Test
+    fun renderArStickerCameraStudio() = capture("11_ar_sticker_camera") {
+        ArStickerCameraStudioPreview()
+    }
 }

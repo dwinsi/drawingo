@@ -104,7 +104,7 @@ class DrawingoObjectViewModelTest {
         )
 
         val readyState = DrawingoObjectUiState.Ready(
-            cutoutBitmap = bitmap,
+            stickers = listOf(ArPlacedSticker(id = 1L, bitmap = bitmap)),
             strokes = listOf(stroke)
         )
 
@@ -118,5 +118,58 @@ class DrawingoObjectViewModelTest {
         // Just verify the Compose tree renders without crashing,
         // Since custom drawing via `Canvas` isn't fully queryable by standard semantics nodes
         composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun testViewModel_transformFlipStyleDuplicateTimerAndCameraToggle() {
+        val viewModel = DrawingoObjectViewModel()
+        val bmpA = Bitmap.createBitmap(80, 80, Bitmap.Config.ARGB_8888)
+        val bmpB = Bitmap.createBitmap(60, 60, Bitmap.Config.ARGB_8888)
+
+        viewModel.loadCutout(bmpA)
+        viewModel.transformSelectedSticker(
+            panDeltaX = 45f,
+            panDeltaY = -30f,
+            zoomFactor = 1.5f,
+            rotationDeltaDegrees = 35f
+        )
+        viewModel.toggleSelectedStickerFlip()
+        viewModel.setSelectedStickerStyle(ArStickerStyle.VINYL)
+        viewModel.setSelectedStickerAlpha(0.75f)
+        viewModel.toggleSelectedStickerShadow()
+        viewModel.toggleCameraFacing()
+        viewModel.cycleTimer()
+
+        var state = viewModel.uiState.value as DrawingoObjectUiState.Ready
+        val active = state.activeSticker!!
+        assertEquals(45f, active.offsetX, 0.01f)
+        assertEquals(-30f, active.offsetY, 0.01f)
+        assertEquals(1.5f, active.scale, 0.01f)
+        assertEquals(35f, active.rotationDegrees, 0.01f)
+        assertTrue(active.flipHorizontal)
+        assertEquals(ArStickerStyle.VINYL, active.style)
+        assertEquals(0.75f, active.alpha, 0.01f)
+        assertEquals(false, active.shadowEnabled)
+        assertTrue(state.useFrontCamera)
+        assertEquals(3, state.timerSeconds)
+
+        // Add second cutout + duplicate + delete
+        viewModel.addStickerToScene(bmpB)
+        state = viewModel.uiState.value as DrawingoObjectUiState.Ready
+        assertEquals(2, state.stickers.size)
+
+        viewModel.duplicateSelectedSticker()
+        state = viewModel.uiState.value as DrawingoObjectUiState.Ready
+        assertEquals(3, state.stickers.size)
+
+        viewModel.deleteSelectedSticker()
+        state = viewModel.uiState.value as DrawingoObjectUiState.Ready
+        assertEquals(2, state.stickers.size)
+
+        // Reset transform brings sticker back to center 1x 0deg
+        viewModel.resetSelectedStickerTransform()
+        state = viewModel.uiState.value as DrawingoObjectUiState.Ready
+        assertEquals(1.0f, state.activeSticker!!.scale, 0.01f)
+        assertEquals(0f, state.activeSticker!!.rotationDegrees, 0.01f)
     }
 }

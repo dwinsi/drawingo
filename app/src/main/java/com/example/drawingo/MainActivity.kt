@@ -127,6 +127,10 @@ class MainActivity : ComponentActivity() {
                             onOpenCutoutInCanvas = { cutoutBitmap ->
                                 viewModel.addStickerBitmap(applicationContext, cutoutBitmap)
                                 navController.popBackStack("canvas", inclusive = false)
+                            },
+                            onOpenCapturedPhotoInCanvas = { capturedArPhoto ->
+                                viewModel.createProjectWithBackgroundBitmap(applicationContext, capturedArPhoto)
+                                navController.popBackStack("canvas", inclusive = false)
                             }
                         )
                     }
